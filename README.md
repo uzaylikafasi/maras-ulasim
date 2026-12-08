@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Petrol rengi zeminde otobüs simgesi ve Maraş Ulaşım yazısı" width="100%">
+  <img src="docs/banner.png" alt="Kahramanmaraş silueti ve hat çizgileri üzerinde Maraş Ulaşım simgesi ve yazısı" width="100%">
 </p>
 
 <h1 align="center">Maraş Ulaşım</h1>

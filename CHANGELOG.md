@@ -11,7 +11,8 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 
 ### Değişti
 - Varış süreleri düzeltilmiş gösterilir. Kaynağın süresi otobüsün durakta ve trafikte beklemesini saymadığı için genelde 2 dakika kadar erken kalıyordu; 260 gerçek varışla ölçülen düzeltmeyle ortalama sapma 130 saniyeden 70 saniyeye indi. Otobüs ayrıntısında "en erken" süre de görünür.
-- Yeni uygulama simgesi: sade otobüs önü, uygulamanın petrol rengi. Bildirim simgesi de aynı.
+- Yeni uygulama simgesi: konum iğnesi içinde otobüs, sarı tabela ve farlar, petrol rengi zemin. Bildirim simgesi de sadeleşti.
+- Koyu temada hat çizgileri daha koyu ve sakin tonlarda; gece haritasında göz almıyor.
 - Otobüs ayrıntısı düz pencere yerine alt panel: kalan süre, sonraki durak, hız ve tek dokunuşla izle / uyarı kur / plakayı favorile / hattın durakları.
 - Ayarlar, Diğer ve hat paneli kart düzeninde.
 - Aramada sabit duran H/1 önerisi ve örnek yazılar kalktı.
