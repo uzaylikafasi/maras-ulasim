@@ -229,7 +229,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     StateNotice(detail)
                     detail.result?.let { result ->
-                        if (result.offline) OfflineNotice(result)
+                        if (result.offline || result.stale) OfflineNotice(result)
                         val buses = runCatching { result.objectData.requiredArray("buses") }.getOrNull()
                         val all = runCatching { buses?.let(::parseArrivals) }.getOrNull().orEmpty()
                         val arrivals = if (onlyFavorites) all.filter { it.code in settings.favoriteCodes } else all
@@ -257,14 +257,14 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         // Kalabalık duraklarda ilk 3 otobüs; gerisi "Tümünü göster" ile açılır
                         val shown = if (showAllArrivals) rows else rows.take(3)
                         shown.forEachIndexed { index, (arrival, between, lights) -> AnimatedListItem(index) {
-                            ArrivalCard(arrival, between, lights, vm.lightLearner.waitingAtLight(arrival.plate, now), settings, result.offline,
+                            ArrivalCard(arrival, between, lights, vm.lightLearner.waitingAtLight(arrival.plate, now), settings, result.offline || result.stale, if (result.offline) "tahmin" else "son veri",
                                 { if (settings.trackOnTap && arrival.plate.isNotBlank()) track?.invoke(arrival) else openedArrival = stop to arrival })
                         } }
                         if (rows.size > 3) TextButton(onClick = { showAllArrivals = !showAllArrivals }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (showAllArrivals) "Daha az göster" else "Tümünü göster · ${rows.size} otobüs")
                             Icon(if (showAllArrivals) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.padding(start = 4.dp))
                         }
-                        Freshness(result)
+                        if (!result.offline && !result.stale) Freshness(result)
                         if (arrivals.isNotEmpty()) Text(if (settings.trackOnTap) "Süreler kaynağın tahminidir. Otobüse dokun, haritada izle." else "Süreler kaynağın tahminidir.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -614,7 +614,7 @@ private fun LineBadgeButton(code: String, favorite: Boolean = false, onLongClick
 
 @Composable
 private fun ArrivalCard(arrival: Arrival, stopsBetween: Int? = null, lightsAhead: Int = 0, waitingAtLight: Boolean = false,
-                        settings: Settings = Settings(), estimate: Boolean = false, onClick: (() -> Unit)? = null) {
+                        settings: Settings = Settings(), estimate: Boolean = false, estimateLabel: String = "tahmin", onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(20.dp)
     Surface(shape = shape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(shape).clickable(onClickLabel = "Otobüs bilgileri", onClick = onClick) else Modifier)) {
@@ -637,14 +637,14 @@ private fun ArrivalCard(arrival: Arrival, stopsBetween: Int? = null, lightsAhead
                 if (waitingAtLight && settings.lightPad) Text("Işık yakınında bekliyor", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error)
             }
-            ArrivalTime(arrival, stopsBetween, lightsAhead, settings, estimate)
+            ArrivalTime(arrival, stopsBetween, lightsAhead, settings, estimate, estimateLabel)
         }
     }
 }
 
 /** Sağda büyük dakika; altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
 @Composable
-private fun ArrivalTime(arrival: Arrival, stopsBetween: Int?, lightsAhead: Int, settings: Settings, estimate: Boolean) {
+private fun ArrivalTime(arrival: Arrival, stopsBetween: Int?, lightsAhead: Int, settings: Settings, estimate: Boolean, estimateLabel: String = "tahmin") {
     val base = secondsOf(arrival)
     val total = base?.let { it + padSeconds(stopsBetween, settings.stopPad, lightsAhead, settings.lightPad) }
     val dark = LocalDark.current
@@ -662,7 +662,7 @@ private fun ArrivalTime(arrival: Arrival, stopsBetween: Int?, lightsAhead: Int, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dot = if (estimate) tone else (if (dark) Ink.LiveN else Ink.Live)
             Box(Modifier.size(6.dp).background(dot, CircleShape))
-            Text(if (estimate) "tahmin" else "canlı", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall, color = dot)
+            Text(if (estimate) estimateLabel else "canlı", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall, color = dot)
         }
     }
 }
@@ -891,14 +891,16 @@ private fun StateNotice(state: LoadState) {
 /** Çevrimdışı tahminin görünür etiketi: canlı veri sanılmasın. */
 @Composable
 private fun OfflineNotice(result: ApiResult) {
-    val built = result.fetchedAt?.let { runCatching { fetchedInstant(it).atZone(ZoneId.of("Europe/Istanbul")).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull() }
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = RoundedCornerShape(10.dp)) {
+    val at = result.fetchedAt?.let { runCatching { fetchedInstant(it).atZone(ZoneId.of("Europe/Istanbul")).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull() }
+    // Son canlı yanıttan geri sayım (stale) tarife tahmininden (offline) daha güvenilir; ikisi ayrı anlatılır.
+    val (title, body) = if (result.offline) "Tarife tahmini" to "Bağlantı yok. Süreler tarife ve geçmiş ölçümlerden; otobüsün gerçek konumu değil."
+        else "Son canlı veri${at?.let { " · $it" }.orEmpty()}" to "Bağlantı yok. Süreler o andan geri sayılıyor; bağlantı gelince yenilenir."
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = RoundedCornerShape(14.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.WifiOff, null, Modifier.size(20.dp))
             Column(Modifier.padding(start = 10.dp)) {
-                Text("Çevrimdışı tahmin", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text("Canlı veri yok${built?.let { " · $it" }.orEmpty()}. Süreler tarife ve geçmiş ölçümlere dayanır; otobüsün gerçek konumu değildir.",
-                    style = MaterialTheme.typography.bodySmall)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(body, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -1053,7 +1055,7 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
             }
             SettingSwitch(Icons.Outlined.Map, "Koyu temada koyu harita", "Varsayılan açık. Kapatırsan harita koyu temada da açık renkli kalır", settings.darkMap, vm::darkMap)
             Text("Bağlantı yokken", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            Text("Canlı veri 3 saniyede gelmezse son kayıt ya da tarifeden tahmin gösterilir, canlı veri gelince yerine geçer. Tahmin modeli: ${vm.offlineInfo}.",
+            Text("Canlı veri 3 saniyede gelmezse (internet hiç yoksa hemen) önce son canlı veriden geri sayılır, 15 dakikadan eskiyse tarifeden tahmin edilir. Bağlantı gelince canlı veriye kendiliğinden döner. Tahmin modeli: ${vm.offlineInfo}.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
             Text("Varış süresi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
             SettingSwitch(Icons.Outlined.Info, "Kaynak süresi", "Kaynağın verdiği çiğ süreyi göster (durak/ışık payı eklenmeden)", settings.showSourceTime, vm::showSourceTime)

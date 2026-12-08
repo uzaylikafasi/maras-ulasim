@@ -133,7 +133,10 @@ fun searchPath(query: String): String = HttpUrl.Builder().scheme("https").host("
 interface ResponseCache { fun read(key: String): String?; fun write(key: String, raw: String) }
 
 class TransportRepository(private val api: TransportApi, private val cache: ResponseCache,
-                          private val offline: OfflineProvider? = null, private val softTimeoutMs: Long = OfflinePolicy.SOFT_TIMEOUT_MS) {
+                          private val offline: OfflineProvider? = null, private val softTimeoutMs: Long = OfflinePolicy.SOFT_TIMEOUT_MS,
+                          /** Telefonun bağlantısı var mı; yoksa yedek beklemeden hemen gösterilir (ağ yine denenir). */
+                          private val online: () -> Boolean = { true },
+                          private val clock: () -> java.time.Instant = java.time.Instant::now) {
     private fun cacheKey(base: String, key: String, path: String): String {
         val scope = if (key.isEmpty()) "" else java.security.MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray()).joinToString("") { "%02x".format(it) } + "|"
@@ -147,7 +150,7 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
         val cacheKey = cacheKey(base, key, path)
         val network = async { runCatching { api.get(base, key, path) } }
         var early: ApiResult? = null
-        val quick = if (onEarly == null) null else withTimeoutOrNull(softTimeoutMs) { network.await() }
+        val quick = if (onEarly == null) null else withTimeoutOrNull(if (online()) softTimeoutMs else 0L) { network.await() }
         if (onEarly != null && quick == null) early = backup(cacheKey, path, live, null, estimate = true)?.also(onEarly)
         val outcome = quick ?: network.await()
         outcome.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
@@ -155,6 +158,8 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
         if (raw != null) {
             val decoded = decodeEnvelope(raw)
             if (!live) runCatching { cache.write(cacheKey, raw) }
+            // Durak varışlarının son canlı yanıtı ayrı saklanır: bağlantı koparsa geri sayımla kullanılır.
+            else if (LastLive.applies(path)) runCatching { cache.write("live|$cacheKey", raw) }
             return@coroutineScope decoded
         }
         val e = outcome.exceptionOrNull()!!
@@ -163,11 +168,13 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
         val estimate = OfflinePolicy.fallbackOn(kind)
         backup(cacheKey, path, live, e.message, estimate) ?: early?.takeIf { estimate } ?: throw e
     }
-    /** Yedek sırası: kayıtlı son yanıt (canlı olmayan uçlarda), sonra çevrimdışı tahmin. */
+    /** Yedek sırası: kayıtlı son yanıt (durakta: son canlı yanıttan geri sayım, 15 dk'ya kadar), sonra çevrimdışı tahmin. */
     private fun backup(cacheKey: String, path: String, live: Boolean, reason: String?, estimate: Boolean): ApiResult? {
         if (!live) runCatching { cache.read(cacheKey) }.getOrNull()?.let { raw ->
             runCatching { decodeEnvelope(raw, true, reason) }.getOrNull()?.let { return it }
         }
+        if (live && LastLive.applies(path)) runCatching { cache.read("live|$cacheKey") }.getOrNull()
+            ?.let { LastLive.countDown(it, clock()) }?.let { raw -> runCatching { decodeEnvelope(raw, true, reason) }.getOrNull()?.let { return it } }
         return if (estimate) offlineAnswer(path) else null
     }
     /** Çevrimdışı cevap önbelleğe yazılmaz ve öğrenmeye girmez. */

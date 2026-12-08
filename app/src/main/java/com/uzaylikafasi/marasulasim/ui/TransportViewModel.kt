@@ -60,8 +60,16 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     /** Cihazın ağ durumu zayıf mı (bağlantı yok / doğrulanmamış / düşük bant genişliği); istek yapılmasa da düğmeyi büyütür. */
     private val _networkWeak = MutableStateFlow(false)
     private val connectivity = runCatching { app.getSystemService(android.net.ConnectivityManager::class.java) }.getOrNull()
+    /** Bağlantı geri gelince artar: bekleyen yenilemeler beklemeden hemen çalışır. */
+    private val reconnected = MutableStateFlow(0)
+    private suspend fun pause(ms: Long) {
+        val start = reconnected.value
+        withTimeoutOrNull(ms) { reconnected.first { it != start } }
+    }
     private fun evaluate(c: android.net.NetworkCapabilities?) {
+        val wasWeak = _networkWeak.value
         _networkWeak.value = ConnectionQuality.weakLink(c != null, c?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, c?.linkDownstreamBandwidthKbps ?: 0)
+        if (wasWeak && !_networkWeak.value) { quality.reset(); _connectionBad.value = false; reconnected.value++ }
     }
     private val netCallback = object : android.net.ConnectivityManager.NetworkCallback() {
         override fun onLost(network: android.net.Network) { _networkWeak.value = true }
@@ -91,7 +99,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     } ?: "model yok"
     fun themeMode(mode: ThemeMode) = action { app.store.setThemeMode(mode) }
     fun darkMap(on: Boolean) = action { app.store.setDarkMap(on) }
-    fun explainEstimate() = notify("Bağlantı yavaş ya da yok. Süreler son kayıttan ya da tarifeden tahmin; canlı veri gelince yenilenir.")
+    fun explainEstimate() = notify("Bağlantı yok ya da yavaş. Süreler son canlı veriden geri sayılıyor ya da tarifeden tahmin ediliyor. Bağlantı gelince kendiliğinden yenilenir.")
     // Tahminle yanıt verilirken ağ yine denenir ama daha seyrek (pil/veri).
     private fun pollMillis(base: Long) = if (_servedOffline.value) maxOf(base, 30_000L) else base
 
@@ -180,7 +188,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
             }
             _tracked.update { if (it?.key != t.key) it else it.copy(vehicles = r.result, error = r.error
                 ?: if (r.result != null && TrackedBus(t.line, t.plate, t.stop, r.result).vehicle() == null) "Otobüs şu an konum bildirmiyor." else null) }
-            delay(pollMillis(10_000))
+            pause(pollMillis(10_000))
         }
     }
     /** Hat numarasını favorile/çıkar (durak menüsünde rozete uzun basınca). Hat aramadan bulunur. */
@@ -212,7 +220,8 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         }
         return try {
             val r = withContext(Dispatchers.IO) { repository.fetch(s.server, s.apiKey, path, live, onEarly?.let { cb -> { early: ApiResult -> _servedOffline.value = early.offline || early.stale; cb(LoadState(true, early)) } }) }
-            if (r.offline) _servedOffline.value = true else { _servedOffline.value = false; measure(ok = !r.stale) }
+            _servedOffline.value = r.offline || r.stale
+            if (!r.offline) measure(ok = !r.stale)
             LoadState(result = r)
         }
         catch (e: CancellationException) { throw e }
@@ -249,7 +258,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         detailJob = viewModelScope.launch { _detail.value = loadStop(stop); stopVehicles() }
     }
     private suspend fun loadStop(stop: Stop): LoadState = try {
-        LoadState(result = withContext(Dispatchers.IO) { stopLoader.fetch(stop, settings.value) { _servedOffline.value = it.offline; _detail.value = LoadState(result = it) } })
+        LoadState(result = withContext(Dispatchers.IO) { stopLoader.fetch(stop, settings.value) { _servedOffline.value = it.offline || it.stale; _detail.value = LoadState(result = it) } })
     } catch (cancel: CancellationException) { throw cancel }
     catch (e: Exception) { LoadState(error = e.message ?: "Durak bilgisi alınamadı.") }
     fun clearJourney() { journeyJob?.cancel(); _journey.value = LoadState() }
@@ -284,7 +293,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         while (currentCoroutineContext().isActive) {
             _detail.value = loadStop(stop)
             stopVehicles()
-            delay(pollMillis(30_000))
+            pause(pollMillis(30_000))
         }
     }
     /** Yaklaşan otobüslerin hatlarının canlı konumları (en çok 6 hat, ikişer ikişer). */
@@ -320,7 +329,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     // Baglanti kesikken her 15 sn tekrar denemek pil/veri bosa gider: art arda hata biriktikce bekleme suresi
                     // 15 sn -> 30 -> 60 -> 120 sn'ye kadar uzar; basarili istekte hemen 15 sn'ye doner.
-                    delay(pollMillis(15_000L shl consecutiveFailures))
+                    pause(pollMillis(15_000L shl consecutiveFailures))
                 }
             }
     }

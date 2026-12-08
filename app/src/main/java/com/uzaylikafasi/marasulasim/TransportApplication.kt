@@ -19,9 +19,17 @@ class TransportApplication : Application() {
         ModelStore(File(filesDir, "offline"), { assets.open("offline-model.json.gz") }, { assets.open("offline-model-meta.json") })
     }
     val modelUpdater by lazy { ModelUpdater(api, modelStore) }
-    val repository by lazy { TransportRepository(api, DiskCache(this), OfflineProvider({ modelStore.model() })) }
+    val repository by lazy { TransportRepository(api, DiskCache(this), OfflineProvider({ modelStore.model() }), online = ::online) }
     /** Durak varışlarının ortak kaynağı (widget, sabit bildirim, uygulama): aynı durağa tek istek, son yanıt diskte. */
     val arrivals by lazy { com.uzaylikafasi.marasulasim.data.StopArrivals({ id -> repository.fetch(com.uzaylikafasi.marasulasim.data.DEFAULT_SERVER, "", "/v1/stops/$id", true) }, File(filesDir, "varis")) }
+    private val connectivity by lazy { getSystemService(android.net.ConnectivityManager::class.java) }
+    /** İnternete çıkan, doğrulanmış bir bağlantı var mı. Bilinmiyorsa var sayılır (yanlışlıkla tahmine düşmesin). */
+    fun online(): Boolean = runCatching {
+        val cm = connectivity ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(true)
     override fun onCreate() {
         super.onCreate()
         Reminders.channel(this)

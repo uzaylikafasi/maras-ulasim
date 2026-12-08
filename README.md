@@ -64,7 +64,7 @@ Kahramanmaraş'ta otobüs saatini öğrenmek için kullanılan mevcut uygulama b
 - **Bildirime sabitle:** Durağın sonraki 4 otobüsü bildirimde ve kilit ekranında; en çok 90 dakika, kaydırınca kapanır.
 - **Favoriler:** Hat, durak ve plaka kaydet.
 - **Bildirim ve takip:** Otobüs belirli dakikaya gelince uyarı al; okul ve iş hatırlatmaları kur.
-- **Bağlantı yokken:** Canlı veri 3 saniyede gelmezse son kayıt ya da tarifeden tahmin gösterilir, canlı veri gelince yerine geçer. Tahmin mor renkte ve "tahmin" etiketiyle görünür.
+- **Bağlantı yokken:** Canlı veri 3 saniyede gelmezse (internet hiç yoksa hemen) son canlı veriden geri sayılır: 4 dakika önce "10 dk" görülen otobüs "~6 dk" olur. 15 dakikadan eski veride tarifeden tahmin edilir. Bağlantı gelince beklemeden canlı veriye döner. Bu süreler mor renkte ve etiketli görünür.
 - **Gündüz ve gece:** Açık gri gündüz, lacivert gece haritası. Hat renkleri her iki haritada da okunacak kontrastta.
 - **Güncelleme:** Yeni sürümleri günde bir kontrol eder.
 

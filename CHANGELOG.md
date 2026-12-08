@@ -15,7 +15,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 - Yeni görünüm: petrol rengi vurgu, Inter yazı tipi, yüzen alt menü, sade kartlar. Turuncu ve amber renkler kalktı.
 - Harita: siyah gece haritası yerine lacivert, gündüz haritası açık gri. Stil uygulamayla geliyor, harita daha hızlı açılıyor.
 - Hat renkleri iki tema için ayrı; her renk kendi haritasında okunacak kontrastta.
-- Çevrimdışı mod seçimi (Düğme/Otomatik/Kapalı) kalktı. Canlı veri 3 saniyede gelmezse son kayıt ya da tahmin gösterilir, canlı veri gelince yerine geçer.
+- Çevrimdışı mod seçimi (Düğme/Otomatik/Kapalı) kalktı. Canlı veri 3 saniyede gelmezse (internet hiç yoksa hemen) durakta son canlı veriden geri sayılır; 15 dakikadan eskiyse tarifeden tahmin edilir. Bağlantı gelince beklemeden canlı veriye döner.
 - Durak listesi açılışta bir kez, arka planda okunuyor.
 - Gereksiz açıklama yazıları kısaltıldı.
 

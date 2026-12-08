@@ -238,7 +238,7 @@ class OfflineModeTest {
             val result = repo.fetch(base, "", "/v1/stops/11", true) { early += it }
             assertEquals(1, early.size); assertTrue(early.single().offline)
             assertFalse(result.offline)
-            assertTrue(cache.values.isEmpty()) // canlı uç önbelleğe yazılmaz
+            assertTrue(cache.values.keys.all { it.startsWith("live|") }) // yalnız geri sayım için son canlı yanıt
         }
     }
     @Test fun `fast server never shows the estimate`() = kotlinx.coroutines.runBlocking {
@@ -261,6 +261,49 @@ class OfflineModeTest {
             server.enqueue(MockResponse().setResponseCode(504))
             val again = repo.fetch(base, "", "/v1/lines/500/stops?direction=1")
             assertTrue(again.stale); assertFalse(again.offline)
+        }
+    }
+
+    @Test fun `last live answer counts down instead of jumping to the timetable`() {
+        val raw = """{"data":{"buses":[{"busCode":"H/1","plate":"A","remaining_time":"10 dk","timeToStop":600},
+            {"busCode":"H/2","plate":"B","remaining_time":"1 dk","timeToStop":60},{"busCode":"H/3","plate":"C","remaining_time":"7 dk"}]},
+            "meta":{"fetched_at":"2026-11-11T07:00:00+00:00"}}"""
+        val at = java.time.Instant.parse("2026-11-11T07:04:00Z")
+        val buses = JSONObject(LastLive.countDown(raw, at)!!).getJSONObject("data").getJSONArray("buses")
+        assertEquals(2, buses.length()) // 1 dk'lık otobüs 3 dk önce geçti
+        assertEquals(360, buses.getJSONObject(0).getInt("timeToStop"))
+        assertEquals("6 dk", buses.getJSONObject(0).getString("remaining_time"))
+        assertEquals(180, buses.getJSONObject(1).getInt("timeToStop")) // süre yazısından da
+        assertNull(LastLive.countDown(raw, java.time.Instant.parse("2026-11-11T07:20:00Z"))) // 15 dk'dan eski
+        assertTrue(LastLive.applies("/v1/stops/11")); assertFalse(LastLive.applies("/v1/stops/11/lines"))
+    }
+    @Test fun `stop falls back to the counted down live answer before the model`() = runTest {
+        val cache = MemCache()
+        var now = java.time.Instant.parse("2026-11-11T07:05:30Z")
+        val repo = TransportRepository(TransportApi(), cache, provider(), clock = { now })
+        MockWebServer().use { server ->
+            server.start(); val base = server.url("/").toString().trimEnd('/')
+            server.enqueue(MockResponse().setBody("""{"data":{"buses":[{"busCode":"T/1","plate":"P","remaining_time":"8 dk","timeToStop":480}]},"meta":{"fetched_at":"2026-11-11T07:05:00+00:00","cached":false}}"""))
+            assertFalse(repo.fetch(base, "", "/v1/stops/11", true).stale)
+            now = java.time.Instant.parse("2026-11-11T07:07:00Z")
+            server.enqueue(MockResponse().setResponseCode(504))
+            val r = repo.fetch(base, "", "/v1/stops/11", true)
+            assertTrue(r.stale); assertFalse(r.offline)
+            assertEquals(360, parseArrivals(r.objectData.requiredArray("buses")).single().seconds)
+            now = java.time.Instant.parse("2026-11-11T07:30:00Z")
+            server.enqueue(MockResponse().setResponseCode(504))
+            assertTrue(repo.fetch(base, "", "/v1/stops/11", true).offline) // eski kayıt yerine tarife tahmini
+        }
+    }
+    @Test fun `without internet the backup shows at once`() = kotlinx.coroutines.runBlocking {
+        val repo = TransportRepository(TransportApi(), MemCache(), provider(), softTimeoutMs = 10_000, online = { false })
+        MockWebServer().use { server ->
+            server.start(); val base = server.url("/").toString().trimEnd('/')
+            server.enqueue(MockResponse().setBodyDelay(700, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .setBody("""{"data":{"buses":[]},"meta":{"fetched_at":"2026-11-11T07:05:00+00:00","cached":false}}"""))
+            var earlyAt = 0L; val started = System.currentTimeMillis()
+            val r = repo.fetch(base, "", "/v1/stops/11", true) { earlyAt = System.currentTimeMillis() - started }
+            assertTrue(earlyAt in 1..500); assertFalse(r.offline)
         }
     }
 
