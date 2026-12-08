@@ -29,15 +29,20 @@ import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.expressions.Expression
 
-private const val MAP_STYLE = "https://tiles.openfreemap.org/styles/positron"
-private const val MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+// Stil uygulamayla gelir (tools/harita_stili.py üretir); karolar, yazı tipleri ve sprite OpenFreeMap'ten iner.
+private const val MAP_STYLE = "asset://harita/gunduz.json"
+private const val MAP_STYLE_DARK = "asset://harita/gece.json"
+private const val MAP_BG = "#F1F3F4"
+private const val MAP_BG_DARK = "#0F1724"
 private const val ARROW = "yon-oku"
 private const val FOCUS_SOURCE = "focus-source"
 private const val FOCUS_LAYER = "focus"
 private const val ALL_STOPS = "all-stops"
 private const val ALL_STOPS_ICON = "all-stops-simge"
 // Duraklar kırmızı ve iri (Samet/Ömer: donuk mavi küçük nokta fark edilmiyordu); yakında içinde otobüs simgesi.
-private const val STOP_COLOR = "#E11D2E"
+// Durak: petrol rengi daire, beyaz otobüs simgesi (eski kırmızı daire kalktı).
+private const val STOP_COLOR = "#0E6A7A"
+private const val STOP_COLOR_DARK = "#1F8A99"
 internal const val STOP_MIN_ZOOM = 15f
 private const val PLACES = "yerler"
 private const val CHEVRON = "yol-oku"
@@ -187,7 +192,7 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
             AndroidView(factory = { holder.view }, modifier = Modifier.matchParentSize(), update = { holder.render(snapshots, favoritePlates, now, showVehicles) })
         }
         // Düğmeler MapScreen'de bu katmanın üstünde kalır; yer tutucu dokunma dinlemez.
-        if (!mapReady) Column(Modifier.matchParentSize().background(if (appDark) Color(0xFF121212) else Color(0xFFEEF1F4)),
+        if (!mapReady) Column(Modifier.matchParentSize().background(if (dark) Color(0xFF0F1724) else Color(0xFFF1F3F4)),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
             if (!mapFailed) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -200,8 +205,9 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
 private class MapHolder(private val context: Context, private val dark: Boolean, private val error: (String?) -> Unit) {
     val view: MapView
     // Koyu stilde etiketler açık renk, halo koyu; açık stilde tersi
-    private val labelColor get() = if (dark) "#E6E6E6" else "#3B4C50"
-    private val haloColor get() = if (dark) "#121212" else "#FFFFFF"
+    private val labelColor get() = if (dark) "#D5DEEA" else "#1F2937"
+    private val haloColor get() = if (dark) MAP_BG_DARK else "#FFFFFF"
+    private val stopColor get() = if (dark) STOP_COLOR_DARK else STOP_COLOR
     private var map: MapLibreMap? = null
     private var pendingFocus: Stop? = null
     private var markedStop: Stop? = null
@@ -227,9 +233,9 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
     init {
         MapLibre.getInstance(context)
         view = MapView(context, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(context)
-            .foregroundLoadColor(android.graphics.Color.parseColor(if (dark) "#121212" else "#EEF1F4")))
+            .foregroundLoadColor(android.graphics.Color.parseColor(if (dark) MAP_BG_DARK else MAP_BG)))
         // Stil yüklenmeden/yüklenemezse görünen zemin temaya uysun
-        view.setBackgroundColor(if (dark) android.graphics.Color.parseColor("#121212") else android.graphics.Color.parseColor("#EEF1F4"))
+        view.setBackgroundColor(android.graphics.Color.parseColor(if (dark) MAP_BG_DARK else MAP_BG))
         view.onCreate(null)
         view.addOnDidFailLoadingMapListener { error("Harita yüklenemedi. Bağlantıyı kontrol et; durak listesi kullanılabilir.") }
         view.getMapAsync { m ->
@@ -366,7 +372,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
     /** Durak simgeleri yalnız mahalle/sokak ölçeğinde (STOP_MIN_ZOOM); şehir görünümünde kapalı. */
     private fun addAllStops(style: Style) {
         if (style.getSource(ALL_STOPS) != null) return
-        style.addImage(ALL_STOPS_ICON, placeBitmap(STOP_COLOR, androidx.compose.material.icons.Icons.Filled.DirectionsBus))
+        style.addImage(ALL_STOPS_ICON, placeBitmap(stopColor, androidx.compose.material.icons.Icons.Filled.DirectionsBus))
         style.addSource(GeoJsonSource(ALL_STOPS, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         updateNearbyStops(style)
         addStopLayers(style, ALL_STOPS, ALL_STOPS)
@@ -379,7 +385,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
     private fun addStopLayers(style: Style, circleId: String, source: String) {
         style.addLayer(CircleLayer(circleId, source).withProperties(
             circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(STOP_MIN_ZOOM, 7f), Expression.stop(18f, 13f))),
-            circleColor(STOP_COLOR), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2.5f)).apply { minZoom = STOP_MIN_ZOOM })
+            circleColor(stopColor), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2.5f)).apply { minZoom = STOP_MIN_ZOOM })
         style.addLayer(SymbolLayer("$circleId-icon", source).withProperties(iconImage(ALL_STOPS_ICON),
             iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(STOP_MIN_ZOOM, 0.55f), Expression.stop(18f, 0.85f))),
             iconAllowOverlap(true), iconIgnorePlacement(true)).apply { minZoom = STOP_MIN_ZOOM })
@@ -417,15 +423,15 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
 
     /** Parklar, bahçeler ve ormanlık alanlar yeşil görünür (Positron bunları neredeyse gri çiziyor); koyu stilde koyu yeşil. */
     private fun greenAreas(style: Style) {
-        style.getLayerAs<FillLayer>("park")?.setProperties(fillColor(if (dark) "#1F3524" else "#D4E9C8"))
-        style.getLayerAs<FillLayer>("landcover_wood")?.setProperties(fillColor(if (dark) "#1B2F20" else "#C9E2BA"))
+        style.getLayerAs<FillLayer>("park")?.setProperties(fillColor(if (dark) "#13271F" else "#D7ECD1"))
+        style.getLayerAs<FillLayer>("landcover_wood")?.setProperties(fillColor(if (dark) "#12251B" else "#CFE6C7"))
         if (style.getSource("openmaptiles") == null || style.getLayer("yesil-alan") != null) return
-        val green = FillLayer("yesil-alan", "openmaptiles").withProperties(fillColor(if (dark) "#1C3021" else "#CDE7BF"), fillOpacity(0.9f)).apply {
+        val green = FillLayer("yesil-alan", "openmaptiles").withProperties(fillColor(if (dark) "#12251B" else "#CFE6C7"), fillOpacity(0.9f)).apply {
             setSourceLayer("landcover"); setFilter(Expression.match(Expression.get("class"), Expression.literal(false),
                 Expression.stop("grass", true), Expression.stop("wood", true)))
         }
         if (style.getLayer("building") != null) style.addLayerBelow(green, "building") else style.addLayer(green)
-        if (style.getLayer("park-alani") == null) style.addLayerBelow(FillLayer("park-alani", "openmaptiles").withProperties(fillColor(if (dark) "#223A28" else "#C3E3B0")).apply {
+        if (style.getLayer("park-alani") == null) style.addLayerBelow(FillLayer("park-alani", "openmaptiles").withProperties(fillColor(if (dark) "#13271F" else "#D7ECD1")).apply {
             setSourceLayer("landuse"); setFilter(Expression.match(Expression.get("class"), Expression.literal(false),
                 Expression.stop("park", true), Expression.stop("garden", true), Expression.stop("playground", true), Expression.stop("cemetery", true)))
         }, "yesil-alan")
@@ -561,7 +567,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
                 val vehicleKey = "${snapshot.line.key}:${vehicle.plate}"
                 vehicleIndex[vehicleKey] = snapshot.line to vehicle
                 val props = JSONObject().put("vehicle", vehicleKey)
-                    .put("stroke", if (vehicle.plate in favoritePlates) "#FFC94A" else "#FFFFFF")
+                    .put("stroke", if (vehicle.plate in favoritePlates) "#FDE047" else "#FFFFFF")
                     .put("label", snapshot.line.code).put("dest", "→ " + destinationOf(snapshot.line))
                 vehicle.angle?.let { props.put("angle", it) }
                 moving += Triple(props, shownBuses[vehicleKey] ?: vehicle.coordinate, vehicle.coordinate)

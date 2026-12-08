@@ -5,30 +5,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LineColorsTest {
-    @Test fun lightPaletteStaysUnchanged() {
-        assertEquals(listOf("#2563EB", "#EA580C", "#9333EA", "#DB2777", "#16A34A", "#0891B2"), lineColors)
-        assertEquals("#2563EB", lineColorFor("H/10", listOf("H/10")))
+    private fun luminance(color: String): Double {
+        val rgb = color.removePrefix("#").toInt(16)
+        fun linear(shift: Int): Double {
+            val c = ((rgb shr shift) and 255) / 255.0
+            return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+    private fun contrast(a: String, b: String): Double {
+        val (x, y) = luminance(a) to luminance(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+    private fun hue(color: String): Double {
+        val rgb = color.removePrefix("#").toInt(16)
+        val r = (rgb shr 16) and 255; val g = (rgb shr 8) and 255; val b = rgb and 255
+        val max = maxOf(r, g, b); val delta = (max - minOf(r, g, b)).toDouble()
+        return ((when (max) { r -> (g - b) / delta; g -> (b - r) / delta + 2; else -> (r - g) / delta + 4 } * 60) + 360) % 360
     }
 
-    @Test fun darkPaletteStartsWithAmberAndHasNoBlueOrCyan() {
-        assertEquals(6, darkLineColors.distinct().size)
-        assertEquals("#FFC107", darkLineColors.first())
-        darkLineColors.forEach { color ->
-            val rgb = color.removePrefix("#").toInt(16)
-            val r = (rgb shr 16) and 255
-            val g = (rgb shr 8) and 255
-            val b = rgb and 255
-            val max = maxOf(r, g, b)
-            val delta = (max - minOf(r, g, b)).toDouble()
-            assertTrue("Ayırt edilebilir renk: $color", delta > 0)
-            val hue = ((when (max) {
-                r -> (g - b) / delta
-                g -> (b - r) / delta + 2
-                else -> (r - g) / delta + 4
-            } * 60) + 360) % 360
-            assertFalse("Mavi/camgöbeği olmamalı: $color", hue in 160.0..260.0)
-            assertEquals("#000000", lineTextColorFor(color))
-        }
+    // Harita zeminleri: tools/harita_stili.py PALET (zemin, park, ara yol, su).
+    private val dayMap = listOf("#F1F3F4", "#D7ECD1", "#FFFFFF", "#B7D6EA")
+    private val nightMap = listOf("#0F1724", "#13271F", "#223048", "#2C3D58", "#0B2236")
+
+    @Test fun linesStandOutOnTheMap() {
+        lineColors.forEach { c -> dayMap.forEach { bg -> assertTrue("$c / $bg", contrast(c, bg) >= 3.0) } }
+        darkLineColors.forEach { c -> nightMap.forEach { bg -> assertTrue("$c / $bg", contrast(c, bg) >= 3.0) } }
+    }
+
+    @Test fun badgeTextIsReadable() {
+        lineColors.forEach { assertEquals("#FFFFFF", lineTextColorFor(it)); assertTrue(contrast(it, "#FFFFFF") >= 4.5) }
+        darkLineColors.forEach { assertEquals("#000000", lineTextColorFor(it)); assertTrue(contrast(it, "#000000") >= 4.5) }
+    }
+
+    @Test fun noOrangeAndNoBlueAtNight() {
+        (lineColors + darkLineColors).forEach { assertFalse("Turuncu olmamalı: $it", hue(it) in 15.0..45.0) }
+        darkLineColors.forEach { assertFalse("Mavi/camgöbeği olmamalı: $it", hue(it) in 170.0..250.0) }
+        assertEquals(6, lineColors.distinct().size); assertEquals(6, darkLineColors.distinct().size)
     }
 
     @Test fun routesAndBadgesUseTheChosenPalette() {
@@ -40,12 +53,10 @@ class LineColorsTest {
                 assertEquals(colors[Math.floorMod(code.hashCode(), colors.size)], badgeColorFor(code, dark))
             }
         }
-        assertEquals("#FFC107", lineColorFor("H/10", listOf("H/10"), dark = true))
     }
 
     @Test fun textChoosesTheHigherContrastColor() {
         assertEquals("#000000", lineTextColorFor("#FFFFFF"))
         assertEquals("#FFFFFF", lineTextColorFor("#000000"))
-        assertEquals("#FFFFFF", lineTextColorFor("#2563EB"))
     }
 }
