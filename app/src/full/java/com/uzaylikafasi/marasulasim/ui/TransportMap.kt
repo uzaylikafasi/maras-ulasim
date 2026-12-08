@@ -111,10 +111,6 @@ private fun busBitmap(withTip: Boolean): android.graphics.Bitmap {
     return bmp
 }
 
-/** Hat adından gidilen yer: "K. SANAYİ - BİNEVLER (Gidiş)" → "BİNEVLER". */
-fun destinationOf(line: Line): String =
-    line.name.replace(Regex("\\s*\\(.*?\\)\\s*"), " ").substringAfterLast(" - ").trim().ifBlank { line.directionName }
-
 /** Yukarıyı gösteren dolu üçgen; SDF olarak eklenir, rengi katmanda verilir. */
 private fun arrowBitmap(): android.graphics.Bitmap {
     val size = 72

@@ -12,15 +12,21 @@ class LegacyAndroidTest {
     }))
     @Test fun legacyBuildOnlyTakesTheAndroid6Apk() {
         val all = release("maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk","maras-ulasim-v1.2.1-android6.apk")
-        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=true)!!.url.endsWith("-android6.apk"))
+        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=true,lite=false)!!.url.endsWith("-android6.apk"))
         // Android 6 APK'sı yoksa normal APK'ya düşme: Android 8+ ister, eski telefona kurulmaz.
-        assertNull(parseRelease(release("maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk"),"1.2.0",listOf("arm64-v8a"),null,legacy=true))
+        assertNull(parseRelease(release("maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk"),"1.2.0",listOf("arm64-v8a"),null,legacy=true,lite=false))
     }
     @Test fun normalBuildNeverTakesTheAndroid6Apk() {
         val all = release("maras-ulasim-v1.2.1-android6.apk","maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk")
-        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=false)!!.url.endsWith("-arm64.apk"))
-        assertTrue(parseRelease(all,"1.2.0",listOf("armeabi-v7a"),null,legacy=false)!!.url.endsWith("v1.2.1.apk"))
-        assertNull(parseRelease(release("maras-ulasim-v1.2.1-android6.apk"),"1.2.0",listOf("arm64-v8a"),null,legacy=false))
+        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=false,lite=false)!!.url.endsWith("-arm64.apk"))
+        assertTrue(parseRelease(all,"1.2.0",listOf("armeabi-v7a"),null,legacy=false,lite=false)!!.url.endsWith("v1.2.1.apk"))
+        assertNull(parseRelease(release("maras-ulasim-v1.2.1-android6.apk"),"1.2.0",listOf("arm64-v8a"),null,legacy=false,lite=false))
+    }
+    @Test fun liteBuildOnlyTakesTheLiteApk() {
+        val all = release("maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk","maras-ulasim-v1.2.1-android6.apk","maras-ulasim-v1.2.1-lite.apk")
+        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=true,lite=true)!!.url.endsWith("-lite.apk"))
+        assertNull(parseRelease(release("maras-ulasim-v1.2.1-arm64.apk","maras-ulasim-v1.2.1.apk","maras-ulasim-v1.2.1-android6.apk"),"1.2.0",listOf("arm64-v8a"),null,legacy=false,lite=true))
+        assertTrue(parseRelease(all,"1.2.0",listOf("arm64-v8a"),null,legacy=false,lite=false)!!.url.endsWith("-arm64.apk"))
     }
     @Test fun extraRootsAreTheKnownPublicCas() {
         fun sha(pem: String) = MessageDigest.getInstance("SHA-256").digest(LegacyTls.parse(pem).encoded).joinToString("") { "%02x".format(it) }

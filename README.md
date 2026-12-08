@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Mavi harita çizgileri üzerinde otobüs simgesi ve Maraş Ulaşım yazısı" width="100%">
+  <img src="docs/banner.png" alt="Petrol rengi zeminde otobüs simgesi ve Maraş Ulaşım yazısı" width="100%">
 </p>
 
 <h1 align="center">Maraş Ulaşım</h1>
@@ -88,6 +88,7 @@ Kahramanmaraş'ta otobüs saatini öğrenmek için kullanılan mevcut uygulama b
    |---|---|
    | Android 8.0 ve üzeri (çoğu telefon) | `maras-ulasim-vX.Y.Z-arm64.apk`; açılmazsa `maras-ulasim-vX.Y.Z.apk` |
    | **Android 6.0 ve 7.x (eski telefon, ör. Galaxy J7)** | **`maras-ulasim-vX.Y.Z-android6.apk`** |
+| Android 6.0 ve üzeri, eski ve zayıf telefonlar için haritasız hafif sürüm | `maras-ulasim-vX.Y.Z-lite.apk` |
 
 2. APK dosyasını aç.
 3. Android sorarsa, dosyayı açtığın uygulamaya “bilinmeyen kaynaklardan yükleme” izni ver ve kurulumu bitir.
@@ -155,6 +156,7 @@ surumler/      Raspberry Pi'de derlenmiş APK'lar
 ./gradlew :app:assembleDebug        # geliştirme sürümü
 ./gradlew :app:testDebugUnitTest    # birim testleri
 ./gradlew :app:assembleRelease -Peski=true   # Android 6.0+ için ayrı APK (minSdk 23)
+./gradlew :app:assembleRelease -Plite=true   # Haritasız hafif APK (MapLibre yok, minSdk 23)
 ```
 
 <details>

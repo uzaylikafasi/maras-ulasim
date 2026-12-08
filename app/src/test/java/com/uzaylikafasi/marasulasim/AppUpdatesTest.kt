@@ -8,7 +8,7 @@ import org.junit.Test
 class AppUpdatesTest {
     // Normal (Android 8+) APK seçimi sınanır; Android 6 seçimi LegacyAndroidTest'te. -Peski derlemesinde de aynı sonuç.
     private fun normalRelease(o: JSONObject, installed: String, abis: List<String>, skipped: String?, force: Boolean = false) =
-        parseRelease(o, installed, abis, skipped, force, legacy = false)
+        parseRelease(o, installed, abis, skipped, force, legacy = false, lite = false)
     private fun fixture():JSONObject {
         val version="1.1.0"
         return JSONObject().put("tag_name","v$version").put("body","Sürüm notları").put("assets",JSONArray(listOf("maras-ulasim-v$version-arm64.apk","maras-ulasim-v$version.apk").map {

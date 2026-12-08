@@ -39,16 +39,17 @@ sealed class UpdateCheckResult {
     object NotChecked : UpdateCheckResult()
 }
 
-fun parseRelease(o: JSONObject, installed: String, abis: List<String>, skipped: String?, force: Boolean = false, legacy: Boolean = BuildConfig.ESKI_ANDROID): AppRelease? {
+fun parseRelease(o: JSONObject, installed: String, abis: List<String>, skipped: String?, force: Boolean = false, legacy: Boolean = BuildConfig.ESKI_ANDROID, lite: Boolean = BuildConfig.LITE): AppRelease? {
     if(o.optBoolean("draft") || o.optBoolean("prerelease")) return null
     val tag = o.optString("tag_name"); val version = tag.removePrefix("v")
     if(!newerVersion(version,installed) || (!force && version==skipped)) return null
     val assets = o.optJSONArray("assets") ?: return null
     // Android 6 sürümü ayrı APK'dır; normal APK Android 8+ ister ve eski telefona kurulmaz.
-    val preferred = if(legacy) "maras-ulasim-v$version-android6.apk" else if("arm64-v8a" in abis) "maras-ulasim-v$version-arm64.apk" else "maras-ulasim-v$version.apk"
+    // Lite sürüm de ayrı APK'dır; yalnız kendi dosyasına güncellenir.
+    val preferred = if(lite) "maras-ulasim-v$version-lite.apk" else if(legacy) "maras-ulasim-v$version-android6.apk" else if("arm64-v8a" in abis) "maras-ulasim-v$version-arm64.apk" else "maras-ulasim-v$version.apk"
     val all = (0 until assets.length()).map { assets.getJSONObject(it) }
     val asset = all.firstOrNull { it.optString("name")==preferred }
-        ?: (if(legacy) null else all.firstOrNull { it.optString("name")=="maras-ulasim-v$version.apk" }) ?: return null
+        ?: (if(legacy || lite) null else all.firstOrNull { it.optString("name")=="maras-ulasim-v$version.apk" }) ?: return null
     val url = asset.optString("browser_download_url")
     if(url != "$DOWNLOAD_PREFIX$tag/${asset.optString("name")}") return null
     val size = asset.optLong("size")

@@ -12,19 +12,22 @@ plugins {
 
 // Android 6 (API 23) için ayrı APK: ./gradlew :app:assembleRelease -Peski=true  (normal sürüm Android 8+ kalır)
 val eski = providers.gradleProperty("eski").orNull == "true"
+// Haritasız hafif APK (MapLibre yok, Android 6+): ./gradlew :app:assembleRelease -Plite=true
+val lite = providers.gradleProperty("lite").orNull == "true"
+val eskiTelefon = eski || lite
 
 android {
     namespace = "com.uzaylikafasi.marasulasim"
     compileSdk = 35
     defaultConfig {
         applicationId = "com.uzaylikafasi.marasulasim"
-        minSdk = if (eski) 23 else 26
+        minSdk = if (eskiTelefon) 23 else 26
         targetSdk = 35
         versionCode = 15
         versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        if (!lite) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
@@ -39,21 +42,28 @@ android {
         release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") }
     }
     buildFeatures { compose = true; buildConfig = true }
-    defaultConfig { buildConfigField("boolean", "ESKI_ANDROID", eski.toString()) }
+    defaultConfig {
+        buildConfigField("boolean", "ESKI_ANDROID", eski.toString())
+        buildConfigField("boolean", "LITE", lite.toString())
+    }
+    sourceSets["main"].java.srcDir(if (lite) "src/lite/java" else "src/full/java")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = eski // Android 6'da java.time için
+        isCoreLibraryDesugaringEnabled = eskiTelefon // Android 6'da java.time için
     }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     // Telefon ve tabletler için küçük arm64 APK'sı da üretilir (paylaşma sınırı 30 MB); evrensel APK da kalır
-    splits { abi { isEnable = true; reset(); include("arm64-v8a"); isUniversalApk = true } }
+    // Lite APK'da yerel kütüphane yok: tek evrensel APK yeter
+    splits { abi { isEnable = !lite; reset(); include("arm64-v8a"); isUniversalApk = true } }
+    // Harita stilleri yalnız MapLibre'ye lazım
+    if (lite) androidResources { ignoreAssetsPattern = "!harita" }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
-    if (eski) coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    if (eskiTelefon) coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(platform("androidx.compose:compose-bom:2025.08.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")
@@ -67,7 +77,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.glance:glance-appwidget:1.2.0")
-    implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
+    if (!lite) implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

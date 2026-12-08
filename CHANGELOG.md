@@ -4,6 +4,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 
 ## [Yayınlanmadı]
 
+### Eklendi
+- Lite sürüm (`maras-ulasim-vX.Y.Z-lite.apk`): eski ve zayıf telefonlar için küçük, haritasız APK (Android 6+). Seçili hatların durakları, güzergâh çizgisi ve canlı otobüsler şematik çizilir.
+
 ## [2.0.0] - 2026-12-08
 
 ### Eklendi
