@@ -8,3 +8,4 @@ local-build.properties
 captures/
 .idea/
 *.iml
+.playwright-mcp/

@@ -181,7 +181,11 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
     holder.stopRangeMeters = stopRangeMeters.toDouble()
     holder.appDark = appDark
     Box(modifier) {
-        AndroidView(factory = { holder.view }, modifier = Modifier.matchParentSize(), update = { holder.render(snapshots, favoritePlates, now, showVehicles) })
+        // factory yalnız ilk kurulumda çalışır; tema/ayar yüklenip holder yeniden kurulunca eski (yok edilmiş) MapView
+        // ekranda kalıyor, yenisi pencereye hiç bağlanmıyordu ("Harita yükleniyor…" takılması). key ile görünüm de yenilenir.
+        key(holder) {
+            AndroidView(factory = { holder.view }, modifier = Modifier.matchParentSize(), update = { holder.render(snapshots, favoritePlates, now, showVehicles) })
+        }
         // Düğmeler MapScreen'de bu katmanın üstünde kalır; yer tutucu dokunma dinlemez.
         if (!mapReady) Column(Modifier.matchParentSize().background(if (appDark) Color(0xFF121212) else Color(0xFFEEF1F4)),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
