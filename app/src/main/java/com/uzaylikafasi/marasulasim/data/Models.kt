@@ -169,7 +169,7 @@ fun shapeBounds(o: JSONObject): Pair<Coordinate, Coordinate>? = runCatching {
 // 2.0 paleti: turuncu/amber yok. Gündüz rengi açık haritada, gece rengi lacivert haritada en az 3:1 kontrastlı
 // (WCAG 1.4.11); gündüzde rozet yazısı beyaz, gecede siyah (4.5:1). Gece paletinde mavi/camgöbeği yok: lacivert zeminde kaybolur.
 val lineColors = listOf("#1D4ED8", "#BE185D", "#047857", "#6D28D9", "#0E7490", "#B91C1C")
-val darkLineColors = listOf("#34D399", "#F472B6", "#A78BFA", "#FDE047", "#F87171", "#A3E635")
+val darkLineColors = listOf("#22A06B", "#EC4899", "#9F7AEA", "#C9A70E", "#E85D5D", "#65A30D")
 /** Haritadan bağımsız sabit hat rengi (rozetler için): aynı kod her ekranda aynı renkte. */
 fun badgeColorFor(code: String, dark: Boolean = false): String {
     val colors = if (dark) darkLineColors else lineColors
