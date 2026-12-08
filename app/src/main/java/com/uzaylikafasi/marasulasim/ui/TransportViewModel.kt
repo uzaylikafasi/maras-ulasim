@@ -137,9 +137,6 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     fun removeFromMap(line: Line) = action { app.store.removeFromMap(line) }
     fun showVehicles(show: Boolean) = action { app.store.setShowVehicles(show) }
     fun favoritesOnly(value: Boolean) = action { app.store.setFavoritesOnly(value) }
-    fun stopPad(value: Boolean) = action { app.store.setStopPad(value) }
-    fun lightPad(value: Boolean) = action { app.store.setLightPad(value) }
-    val lightLearner get() = app.lights.learner
     /** Canlı konumlardan ışık öğrenme (durak dışında duran otobüsler); disk işi IO'da. */
     private val learnedAt = mutableMapOf<String, String>()
     private suspend fun learn(path: String, result: ApiResult?) {
@@ -150,7 +147,6 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         app.lights.observe(vehicles)
     }
     fun trackOnTap(value: Boolean) = action { app.store.setTrackOnTap(value) }
-    fun showSourceTime(value: Boolean) = action { app.store.setShowSourceTime(value) }
     fun stopRangeMeters(value: Int) = action { app.store.setStopRangeMeters(value) }
     fun showAllStops(value: Boolean) = action { app.store.setShowAllStops(value) }
     private val _tracked = MutableStateFlow<TrackedBus?>(null)
@@ -200,12 +196,19 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         if (line == null) notify("$code hattı bulunamadı.")
         else { app.store.toggleLine(line); notify("$code favorilere eklendi."); FavoritesWidget.refreshAll(app) }
     }
+    private val _neighbourhoods = MutableStateFlow<List<Neighbourhood>>(emptyList())
+    /** Sorguyla eşleşen mahalleler ve duraklar; yerel listeden, internetsiz de çalışır. */
+    val neighbourhoods = _neighbourhoods.asStateFlow()
+    fun remember(query: String) = action { app.store.addHistory(query) }
+    fun forget(query: String) = action { app.store.removeHistory(query) }
+    fun clearHistory() = action { app.store.clearHistory() }
     fun search(query: String) {
         searchJob?.cancel()
-        if (query.trim().isEmpty()) { _search.value = LoadState(); return }
+        if (query.trim().isEmpty()) { _search.value = LoadState(); _neighbourhoods.value = emptyList(); return }
         val connection = settings.value
         searchJob = viewModelScope.launch {
             delay(350)
+            _neighbourhoods.value = withContext(Dispatchers.Default) { matchNeighbourhoods(query, StopCatalog.get(app).neighbourhoods) }
             val path = searchPath(query.trim().take(100))
             _search.value = LoadState(true, withContext(Dispatchers.IO) { repository.cached(connection.server, path, connection.apiKey) })
             _search.value = load(path, connection) { _search.value = it }
@@ -230,39 +233,16 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
             LoadState(error = e.message ?: "Veri alınamadı. Yeniden dene.")
         }
     }
-    private val _lineStopIds = MutableStateFlow<Map<String, List<Stop>>>(emptyMap())
-    /** Hat kimliği (lineId) -> hattın durakları, sıralı. Yenileme sırasında kesilmesin diye hat hat, kademeli dolar. */
-    val lineStopIds = _lineStopIds.asStateFlow()
-    private val _stopVehicles = MutableStateFlow<Map<String, Vehicle>>(emptyMap())
-    /** Açık duraktaki yaklaşan otobüslerin canlı konumu (plaka -> araç): yol üstündeki ışıklar ve "ışıkta bekliyor". */
-    val stopVehicles = _stopVehicles.asStateFlow()
-    private val lineStopsLoading = mutableSetOf<String>()
-    fun prefetchLineStops(lineIds: Collection<String>) {
-        val todo = lineIds.filter { it.isNotBlank() && it !in _lineStopIds.value && lineStopsLoading.add(it) }
-        if (todo.isEmpty()) return
-        viewModelScope.launch {
-            val s = settings.value
-            todo.chunked(2).forEach { batch -> coroutineScope { batch.map { id -> async {
-                try {
-                    val raw = withContext(Dispatchers.IO) { repository.fetch(s.server, s.apiKey, "/v1/lines/$id/stops?direction=1") }.objectData
-                    val ids = raw.requiredArray("lineStops").objects().sortedBy { it.optInt("sequenceNo", 0) }.mapNotNull { runCatching { parseStop(it) }.getOrNull() }
-                    _lineStopIds.update { it + (id to ids) }
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { /* sonraki yenilemede yeniden denenir */ }
-                finally { lineStopsLoading.remove(id) }
-            } }.awaitAll() } }
-        }
-    }
     fun stopDetails(stop: Stop) {
         detailJob?.cancel(); _detail.value = LoadState(true)
-        detailJob = viewModelScope.launch { _detail.value = loadStop(stop); stopVehicles() }
+        detailJob = viewModelScope.launch { _detail.value = loadStop(stop) }
     }
     private suspend fun loadStop(stop: Stop): LoadState = try {
         LoadState(result = withContext(Dispatchers.IO) { stopLoader.fetch(stop, settings.value) { _servedOffline.value = it.offline || it.stale; _detail.value = LoadState(result = it) } })
     } catch (cancel: CancellationException) { throw cancel }
     catch (e: Exception) { LoadState(error = e.message ?: "Durak bilgisi alınamadı.") }
     fun clearJourney() { journeyJob?.cancel(); _journey.value = LoadState() }
-    fun clearDetail() { detailJob?.cancel(); _detail.value = LoadState(); _stopVehicles.value = emptyMap() }
+    fun clearDetail() { detailJob?.cancel(); _detail.value = LoadState() }
     /** Haritada olmayan bir hattın durakları (aramadan açılan hat sayfası için). Önce kayıtlı kopya gösterilir. */
     fun lineStops(line: Line) {
         lineStopsJob?.cancel()
@@ -292,24 +272,8 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         delay(30_000)
         while (currentCoroutineContext().isActive) {
             _detail.value = loadStop(stop)
-            stopVehicles()
             pause(pollMillis(30_000))
         }
-    }
-    /** Yaklaşan otobüslerin hatlarının canlı konumları (en çok 6 hat, ikişer ikişer). */
-    private suspend fun stopVehicles() {
-        if(!settings.value.lightPad) { _stopVehicles.value=emptyMap(); return }
-        val arrivals = runCatching { _detail.value.result?.objectData?.requiredArray("buses")?.let(::parseArrivals) }.getOrNull().orEmpty()
-        val plates = arrivals.map { it.plate }.toSet()
-        val s = settings.value
-        val found = mutableMapOf<String, Vehicle>()
-        arrivals.map { it.lineId }.filter { it.isNotBlank() }.distinct().take(3).chunked(2).forEach { batch -> coroutineScope { batch.map { id -> async {
-            val path = "/v1/lines/$id/vehicles?direction=1"
-            val r = load(path, s, live = true)
-            learn(path, r.result)
-            runCatching { r.result?.arrayData?.let(::parseVehicles) }.getOrNull().orEmpty().filter { it.plate in plates }
-        } }.awaitAll().flatten().forEach { found[it.plate] = it } } }
-        _stopVehicles.value = found
     }
     fun refresh() {
         if (manualRefresh?.isActive == true || refreshMutex.isLocked) return

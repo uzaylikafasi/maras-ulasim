@@ -20,7 +20,7 @@ class StopArrivals(
 ) {
     data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean) {
         /** [now] anında kalan saniye: kaynak süresinden, yanıt alındığından beri geçen süre düşülür. */
-        fun remaining(a: Arrival, now: Long): Int? = secondsOf(a)?.let { it - ((now - fetchedAt) / 1000).toInt() }
+        fun remaining(a: Arrival, now: Long): Int? = displaySeconds(a, estimate)?.let { it - ((now - fetchedAt) / 1000).toInt() }
         /** Sıradaki otobüsler, geçmiş olanlar atılmış, en yakın önce. */
         fun upcoming(now: Long): List<Pair<Arrival, Int?>> = arrivals.map { it to remaining(it, now) }
             .filter { (_, s) -> s == null || s > -30 }.sortedBy { (_, s) -> s ?: Int.MAX_VALUE }

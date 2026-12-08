@@ -38,3 +38,24 @@ Bu sürümde yeni bir ETA kestirimi uygulanmadı. Pay seçenekleri korundu; yeni
 Önerilen sonraki adım: backend'i bu sürümde değiştirmeden, birkaç gün farklı hat/yön/saatlerde aynı kayıt yöntemi ve bağımsız gerçek durak varış gözlemleriyle örnek toplamak. Eğitim ve değerlendirme günlerini ayırmak; 1/3/5/10 dakika ufuklarında örnek sayısı, MAE, medyan/P90 hata, erken/geç tahmin ve veri bulunabilirliği raporlamak. Sonra hat/saat bazlı medyan durak beklemesi denenebilir; ham kaynakla aynı olaylarda karşılaştırılmalı. Sadece ortalama iyileşme değil erken uyarıyı kaçırma oranı da değerlendirilmelidir.
 
 Kaynaklar: [GTFS Realtime referansı: zaman, belirsizlik ve varış güncellemeleri](https://gtfs.org/documentation/realtime/reference/), [GTFS Realtime iyi uygulamalar: güncelleme zamanı ve geçmiş duraklar](https://gtfs.org/documentation/realtime/best-practices/), [ABD Ulaştırma Bakanlığı: toplu taşıma tahminlerinin değerlendirilmesi](https://rosap.ntl.bts.gov/view/dot/77190).
+
+## 2. ölçüm ve uygulanan düzeltme — 8 Aralık 2026
+
+Yöntem aynı, ölçek daha büyük: 8 merkez durak (Belediye, Demokrasi Meydanı, Gözde, Azerbaycan Bulvarı, Piazza Bankalar, Fatma Gölcü Camii, Erzurumluoğlu Camii, Kaledibi PTT) her 15 saniyede yoklandı, hafta içi 14:55–16:15 arası. 800 yanıt, 108 otobüs, 72 hat, **260 yaklaşık varış**, kaynak süresi 1–20 dakika olan **8264 tahmin**. Kayıt ve analiz betikleri: `tools/eta/topla.py`, `tools/eta/analiz.py`. Varış olayı: otobüsün durağa 50 m içine girdiği ya da yakındayken (400 m / 150 sn içinde) listeden düştüğü an.
+
+Bulgu: kaynak süreyi mesafeden sabit bir hızla hesaplıyor (mesafe/hız ve kaynak×oran yöntemleri birebir aynı sonucu verdi). Otobüs durakta ve trafikte beklediği için gerçek varış **hemen her zaman daha geç**: ortalama işaretli hata −128 sn, mutlak hata 130 sn.
+
+Zamana göre ikiye bölündü (ilk yarı öğrenme, ikinci yarı deneme). Deneme yarısında:
+
+| Yöntem | MAE | Medyan | P90 | Ort. hata | 60 sn+ geç tahmin |
+|---|---|---|---|---|---|
+| Ham kaynak | 130 sn | 109 | 271 | −128 | %0,3 |
+| Kaynak + sabit 172 sn | 93 | 88 | 166 | +43 | %51 |
+| Kaynak × tek oran (1,54) | 79 | 51 | 177 | +8 | %24 |
+| **Süre aralığına göre oran, %40'lık dilim** | **70** | **51** | **156** | **+2** | **%24** |
+
+Durak bazında da tutarlı (her durakta MAE 41–84 sn). Seçilen tablo kaynak süresi aralığına göre gerçek/kaynak oranının %40'lık dilimi: ortalamadan biraz erken tarafta. Oran yakın otobüste en büyük (2–4 dk için ~1,55), uzak otobüste küçülüyor (15+ dk için ~1,04). Uygulamada `data/Eta.kt`.
+
+Kalan risk: düzeltilmiş süre her dört tahminden birinde gerçek varıştan bir dakikadan fazla geç. Bu yüzden otobüs ayrıntısında kaynağın süresi "en erken" diye ayrıca gösteriliyor (kaynak neredeyse hiç geç kalmıyor) ve varış uyarıları düzeltilmemiş kaynak süresiyle çalışıyor. Ölçüm tek öğleden sonra ve merkez duraklarda yapıldı; sabah/akşam yoğunluğu ve dış mahalle hatları için tablo yeniden ölçülmeli.
+
+Kaldırılanlar: deneysel "durak payı", "kırmızı ışık payı" ve "kaynak süresi" ayarları. Ölçülen düzeltme bunların yerine geçti; ayrıca açılıp kapanan üç anahtar yerine tek, varsayılan davranış var.

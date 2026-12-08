@@ -20,12 +20,9 @@ class TransportTest {
     @Test fun `source duration shows by default and the whole small local stop catalog loads by default`() {
         // Kaynak süresi payların açık olmasından bağımsız varsayılan olarak görünür; tek şehrin kataloğu küçük oldugundan
         // varsayılan "Tümü"dür (menzil sınırlaması yalnız kullanıcı özellikle seçince devreye girer).
-        assertTrue(Settings().showSourceTime)
         assertTrue(Settings().showAllStops)
         assertEquals(DEFAULT_STOP_RANGE_METERS, Settings().stopRangeMeters)
         assertEquals(750, DEFAULT_STOP_RANGE_METERS)
-        // Deneysel süre payları varsayılan kapalı kalır (kullanıcı özellikle açar).
-        assertFalse(Settings().stopPad); assertFalse(Settings().lightPad)
     }
     @Test fun `old keyless pilot migrates once and preserves favorites`() = runTest {
         val server = androidx.datastore.preferences.core.stringPreferencesKey("server")
@@ -263,7 +260,7 @@ class TransportTest {
     @Test fun `each stop in between adds fifteen seconds`() {
         val a = parseArrivals(org.json.JSONArray("""[{"busCode":"H/1","plate":"P","remaining_time":"1 dk 21 sn","timeToStop":81},{"busCode":"H/2","plate":"Q","remaining_time":"4 dk"}]"""))
         assertEquals(81, secondsOf(a[0])); assertEquals(240, secondsOf(a[1]))
-        assertEquals("2 dk 6 sn", formatDuration(81 + 3 * SECONDS_PER_STOP))
+        assertEquals("2 dk 6 sn", formatDuration(81 + 45))
         assertEquals("5 dk", formatDuration(300)); assertEquals("45 sn", formatDuration(45))
     }
     @Test fun `bus stopped away from stops five times becomes a light`() {
@@ -299,6 +296,5 @@ class TransportTest {
         repeat(2) { i -> l.observe("J$i", junction, 0.0, i * 300_000L); l.observe("J$i", junction, 0.0, i * 300_000L + 10_000) }
         assertEquals(2, l.lights().size)
         assertEquals(true, l.waitingAtLight("J1", 300_000L + 12_000))
-        assertEquals(40, padSeconds(null, true, 2, true)); assertEquals(30 + 40, padSeconds(2, true, 2, true)); assertEquals(30, padSeconds(2, true, 2, false))
     }
 }

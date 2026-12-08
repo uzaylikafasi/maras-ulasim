@@ -19,10 +19,10 @@ data class Settings(val server: String = DEFAULT_SERVER, val apiKey: String = ""
                     val lines: List<Line> = emptyList(), val stops: List<Stop> = emptyList(),
                     val selected: Set<String> = emptySet(), val plates: Set<String> = emptySet(),
                     val mapLines: List<Line> = emptyList(), val showVehicles: Boolean = true,
-                    val favoritesOnly: Boolean = false, val stopPad: Boolean = false, val lightPad: Boolean = false,
-                    val trackOnTap: Boolean = false, val showSourceTime: Boolean = true, val stopRangeMeters: Int = DEFAULT_STOP_RANGE_METERS,
+                    val favoritesOnly: Boolean = false,
+                    val trackOnTap: Boolean = false, val stopRangeMeters: Int = DEFAULT_STOP_RANGE_METERS,
                     val showAllStops: Boolean = true,
-                    val themeMode: ThemeMode = ThemeMode.SYSTEM, val darkMap: Boolean = true) {
+                    val themeMode: ThemeMode = ThemeMode.SYSTEM, val darkMap: Boolean = true, val history: List<String> = emptyList()) {
     val favoriteCodes: Set<String> get() = lines.map { it.code }.toSet()
 }
 
@@ -34,14 +34,12 @@ class LocalStore(private val context: Context) {
     private val mapLines = stringPreferencesKey("map_lines")
     private val showVehicles = androidx.datastore.preferences.core.booleanPreferencesKey("show_vehicles")
     private val favoritesOnly = androidx.datastore.preferences.core.booleanPreferencesKey("stop_favorites_only")
-    private val stopPad = androidx.datastore.preferences.core.booleanPreferencesKey("stop_pad")
-    private val lightPad = androidx.datastore.preferences.core.booleanPreferencesKey("light_pad")
     private val trackOnTap = androidx.datastore.preferences.core.booleanPreferencesKey("track_on_tap")
-    private val showSourceTime = androidx.datastore.preferences.core.booleanPreferencesKey("show_source_time")
     private val stopRangeMeters = androidx.datastore.preferences.core.intPreferencesKey("stop_range_meters")
     private val showAllStops = androidx.datastore.preferences.core.booleanPreferencesKey("show_all_stops")
     private val themeMode = stringPreferencesKey("theme_mode")
     private val darkMap = androidx.datastore.preferences.core.booleanPreferencesKey("dark_map")
+    private val history = stringPreferencesKey("search_history")
     val settings = context.preferences.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }.map { p ->
         // 1.0: sunucu sabit (Ömer: "adres sabit kalsın"); eski özel adres ve anahtar artık kullanılmaz
         Settings(DEFAULT_SERVER, "",
@@ -51,9 +49,10 @@ class LocalStore(private val context: Context) {
             // 0.1.2 ve öncesinde harita hatları favorilerde tutuluyordu: ilk açılışta oradan alınır
             p[mapLines]?.let(::decodeLines) ?: decodeLines(p[lines]),
             p[showVehicles] ?: true, p[favoritesOnly] ?: false,
-            p[stopPad] ?: false, p[lightPad] ?: false, p[trackOnTap] ?: false,
-            p[showSourceTime] ?: true, p[stopRangeMeters] ?: DEFAULT_STOP_RANGE_METERS, p[showAllStops] ?: true,
-            ThemeMode.fromKey(p[themeMode]), p[darkMap] ?: true)
+            p[trackOnTap] ?: false,
+            p[stopRangeMeters] ?: DEFAULT_STOP_RANGE_METERS, p[showAllStops] ?: true,
+            ThemeMode.fromKey(p[themeMode]), p[darkMap] ?: true,
+            runCatching { JSONArray(p[history] ?: "[]").texts() }.getOrDefault(emptyList()))
     }
     suspend fun toggleLine(line: Line) { context.preferences.edit { p ->
         val values = decodeLines(p[lines]).toMutableList()
@@ -99,13 +98,17 @@ class LocalStore(private val context: Context) {
     } }
     suspend fun setShowVehicles(value: Boolean) { context.preferences.edit { it[showVehicles] = value } }
     suspend fun setFavoritesOnly(value: Boolean) { context.preferences.edit { it[favoritesOnly] = value } }
-    suspend fun setStopPad(value: Boolean) { context.preferences.edit { it[stopPad] = value } }
-    suspend fun setLightPad(value: Boolean) { context.preferences.edit { it[lightPad] = value } }
     suspend fun setTrackOnTap(value: Boolean) { context.preferences.edit { it[trackOnTap] = value } }
-    suspend fun setShowSourceTime(value: Boolean) { context.preferences.edit { it[showSourceTime] = value } }
     suspend fun setStopRangeMeters(value: Int) { context.preferences.edit { it[stopRangeMeters] = clampStopRange(value) } }
     suspend fun setThemeMode(value: ThemeMode) { context.preferences.edit { it[themeMode] = value.key } }
     suspend fun setDarkMap(value: Boolean) { context.preferences.edit { it[darkMap] = value } }
+    suspend fun addHistory(query: String) { context.preferences.edit { p ->
+        p[history] = JSONArray(pushHistory(runCatching { JSONArray(p[history] ?: "[]").texts() }.getOrDefault(emptyList()), query)).toString()
+    } }
+    suspend fun removeHistory(query: String) { context.preferences.edit { p ->
+        p[history] = JSONArray(runCatching { JSONArray(p[history] ?: "[]").texts() }.getOrDefault(emptyList()).filter { it != query }).toString()
+    } }
+    suspend fun clearHistory() { context.preferences.edit { it.remove(history) } }
     suspend fun setShowAllStops(value: Boolean) { context.preferences.edit { it[showAllStops] = value } }
     /** Hat numarasını (bütün yönleriyle) favorilerden çıkarır. */
     suspend fun removeLineCode(code: String) { context.preferences.edit { p ->

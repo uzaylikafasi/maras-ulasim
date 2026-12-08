@@ -5,27 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EtaPolicyTest {
-    @Test fun unvalidatedPaddingRequiresAnExplicitChoice() {
-        assertFalse(Settings().stopPad); assertFalse(Settings().lightPad)
-        assertEquals(0,padSeconds(5,false,4,false))
-        assertEquals(75,padSeconds(5,true,4,false))
-        assertEquals(80,padSeconds(5,false,4,true))
+    @Test fun `source time is stretched by the measured ratio`() {
+        assertEquals(451, Eta.corrected(300)) // kaynak 5 dk -> 7,5 dk
+        assertEquals(1092, Eta.corrected(1050)); assertEquals(1248, Eta.corrected(1200)) // uzak otobüste oran 1.04'te kalır
     }
-    @Test fun missingTimeCannotBecomePaddedEta() {
-        val a = Arrival("H/1","46 H 1","Kalkış bekleniyor","Otogar")
-        assertNull(secondsOf(a)?.plus(padSeconds(5,true,4,true)))
+    @Test fun `a bus at the stop is not pushed away`() {
+        assertEquals(0, Eta.corrected(0)); assertEquals(34, Eta.corrected(30))
+        assertTrue((0..1500 step 30).zipWithNext().all { (a, b) -> Eta.corrected(a) <= Eta.corrected(b) }) // süre hiç geri gitmez
     }
-    @Test fun sourceDurationIsIndependentFromStopAndLightPads() {
-        // Her ikisi de kapalıyken (varsayılan) kaynak süresi hala gösterilsin; eskiden ikisi birden aynı kosula bagliydi.
-        assertEquals(listOf("Kaynak 5 dk"), arrivalSourceParts("5 dk", hasBase = true, showSourceTime = true, stopsBetween = 3, stopPad = false, lightsAhead = 2, lightPad = false))
-        // Kaynak süresi kapatılınca, pay bilgisi hala görünür.
-        assertEquals(listOf("3 durak × $SECONDS_PER_STOP sn"), arrivalSourceParts("5 dk", hasBase = true, showSourceTime = false, stopsBetween = 3, stopPad = true, lightsAhead = 0, lightPad = false))
-        assertEquals(listOf("2 ışık × $LIGHT_WAIT_SECONDS sn"), arrivalSourceParts("5 dk", hasBase = true, showSourceTime = false, stopsBetween = null, stopPad = false, lightsAhead = 2, lightPad = true))
-        // Üçü birden açıksa üçü de gelir, bu sırada.
-        assertEquals(listOf("Kaynak 5 dk","3 durak × $SECONDS_PER_STOP sn","2 ışık × $LIGHT_WAIT_SECONDS sn"),
-            arrivalSourceParts("5 dk", hasBase = true, showSourceTime = true, stopsBetween = 3, stopPad = true, lightsAhead = 2, lightPad = true))
-        // Kaynak süresi henüz okunamadıysa (hasBase=false) hiçbir şey eklenmez; hiçbir ayar açık değilse bos liste.
-        assertTrue(arrivalSourceParts("Kalkış bekleniyor", hasBase = false, showSourceTime = true, stopsBetween = 3, stopPad = true, lightsAhead = 2, lightPad = true).isEmpty())
-        assertTrue(arrivalSourceParts("5 dk", hasBase = true, showSourceTime = false, stopsBetween = 0, stopPad = true, lightsAhead = 0, lightPad = true).isEmpty())
+    @Test fun `timetable estimates are shown as they are`() {
+        val a = Arrival("H/1", "P", "5 dk", "", seconds = 300)
+        assertEquals(300, displaySeconds(a, offline = true)); assertEquals(Eta.corrected(300), displaySeconds(a, offline = false))
+        assertNull(displaySeconds(Arrival("H/1", "P", "Kalkış bekleniyor", ""), offline = false))
     }
 }
