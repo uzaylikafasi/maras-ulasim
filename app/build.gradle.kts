@@ -23,8 +23,8 @@ android {
         applicationId = "com.uzaylikafasi.marasulasim"
         minSdk = if (eskiTelefon) 23 else 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.0.0"
+        versionCode = 16
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         if (!lite) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

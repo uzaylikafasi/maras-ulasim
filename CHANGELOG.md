@@ -6,6 +6,22 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 
 ### Eklendi
 - Lite sürüm (`maras-ulasim-vX.Y.Z-lite.apk`): eski ve zayıf telefonlar için küçük, haritasız APK (Android 6+). Seçili hatların durakları, güzergâh çizgisi ve canlı otobüsler şematik çizilir.
+- Arama geçmişi: son 8 arama, tek tek ya da hepsi silinebilir.
+- Mahalle araması: mahalle adını yazınca o mahalledeki duraklar listelenir (mahalle bilgisi OpenStreetMap'ten, internetsiz de çalışır).
+
+### Değişti
+- Varış süreleri düzeltilmiş gösterilir. Kaynağın süresi otobüsün durakta ve trafikte beklemesini saymadığı için genelde 2 dakika kadar erken kalıyordu; 260 gerçek varışla ölçülen düzeltmeyle ortalama sapma 130 saniyeden 70 saniyeye indi. Otobüs ayrıntısında "en erken" süre de görünür.
+- Yeni uygulama simgesi: sade otobüs önü, uygulamanın petrol rengi. Bildirim simgesi de aynı.
+- Otobüs ayrıntısı düz pencere yerine alt panel: kalan süre, sonraki durak, hız ve tek dokunuşla izle / uyarı kur / plakayı favorile / hattın durakları.
+- Ayarlar, Diğer ve hat paneli kart düzeninde.
+- Aramada sabit duran H/1 önerisi ve örnek yazılar kalktı.
+
+### Kaldırıldı
+- Deneysel "durak payı", "kırmızı ışık payı" ve "kaynak süresi" ayarları; yerlerini ölçülmüş düzeltme aldı.
+
+### Düzeltildi
+- Ayarlarda tema açıklamaları 2.0'daki renklerle uyuşmuyordu.
+- Harita durak menzilinde 1,5 km seçeneği "1 km" yazıyordu.
 
 ## [2.0.0] - 2026-12-08
 

@@ -29,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import com.uzaylikafasi.marasulasim.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -286,17 +289,26 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                 val snapshot = snapshots[line.key]
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        Text("${line.code} · ${line.directionName}", style = MaterialTheme.typography.titleLarge)
-                        Text(line.name, Modifier.padding(vertical = 8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { if (!settings.isOnMap(line.code)) vm.select(line); tab = 0; openedLine = null }) { Text("Haritada izle") }
-                            IconButton(onClick = { vm.favorite(line) }) {
-                                Icon(if (settings.lines.any { it.key == line.key }) Icons.Outlined.Star else Icons.Outlined.StarOutline, "${line.code} favori")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val badge = hex(badgeColorFor(line.code, LocalDark.current))
+                            Surface(shape = RoundedCornerShape(14.dp), color = badge, contentColor = badgeContentColor(badge), modifier = Modifier.widthIn(min = 60.dp)) {
+                                Text(line.code, Modifier.padding(horizontal = 10.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
                             }
-                            OutlinedButton(onClick = {
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(line.directionName.ifBlank { line.code }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (line.name.isNotBlank()) Text(line.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        val fav = settings.lines.any { it.key == line.key }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuickAction(Icons.Outlined.Map, "Haritada", Modifier.weight(1f)) { if (!settings.isOnMap(line.code)) vm.select(line); tab = 0; openedLine = null }
+                            QuickAction(if (fav) Icons.Outlined.Star else Icons.Outlined.StarOutline, if (fav) "Favoride" else "Favori", Modifier.weight(1f), fav) { vm.favorite(line) }
+                            QuickAction(Icons.Outlined.Schedule, "Saatler", Modifier.weight(1f)) {
                                 sheet = "timetable"; vm.extra("/v1/timetables?line_code=${java.net.URLEncoder.encode(line.code, "UTF-8")}")
                                 openedLine = null
-                            }) { Text("Sefer saatleri") }
+                            }
                         }
                         val source = snapshot?.stops ?: lineStops.result
                         if (snapshot?.stops == null) StateNotice(lineStops)
@@ -1131,18 +1143,31 @@ private fun Timetables(result: ApiResult) {
 
 @Composable
 private fun MoreScreen(onSheet: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MenuRow(Icons.Outlined.Settings, "Ayarlar", "Tema, harita ve bildirimler") { onSheet("settings") }
-        MenuRow(Icons.Outlined.Campaign, "Duyurular", "Yol ve güzergâh değişiklikleri") { onSheet("announcements") }
-        MenuRow(Icons.Outlined.NotificationsActive, "Bildirimler", "Takip, varış uyarıları ve saatli hatırlatmalar") { onSheet("notifications") }
-        val uri = LocalUriHandler.current
-        MenuRow(Icons.Outlined.Code, "Uygulamanın kaynak kodu", "GitHub · maras-ulasim") { uri.openUri(REPO_URL) }
-        MenuRow(Icons.Outlined.Api, "Ulaşım API'si", "Kendi uygulaman için ücretsiz kullan") { uri.openUri(API_DOCS_URL) }
-        MenuRow(Icons.Outlined.Terminal, "API'nin kaynak kodu", "GitHub · kahramankart-ulasim-api") { uri.openUri(API_REPO_URL) }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        Text("Maraş Ulaşım · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
-        Text("Bağımsız bir ulaşım uygulamasıdır. Belediye veya Kahramankart’ın resmî uygulaması değildir.", style = MaterialTheme.typography.bodySmall)
-        Text("Harita: MapLibre · OpenFreeMap · OpenStreetMap\nHat ve sefer verileri: Pallium / Kahramankart", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+    val uri = LocalUriHandler.current
+    Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(16.dp), color = colorResource(R.color.ic_launcher_background)) {
+                Icon(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(56.dp), tint = Color.Unspecified)
+            }
+            Column(Modifier.padding(start = 14.dp)) {
+                Text("Maraş Ulaşım", style = MaterialTheme.typography.titleMedium)
+                Text("Sürüm ${BuildConfig.VERSION_NAME}${if (BuildConfig.LITE) " · lite" else ""}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Panel(Modifier.fillMaxWidth()) {
+            MenuRow(Icons.Outlined.Settings, "Ayarlar", "Tema, harita ve durak") { onSheet("settings") }
+            MenuRow(Icons.Outlined.NotificationsActive, "Bildirimler", "Takip, varış uyarısı ve hatırlatmalar") { onSheet("notifications") }
+            MenuRow(Icons.Outlined.Campaign, "Duyurular", "Yol ve güzergâh değişiklikleri") { onSheet("announcements") }
+        }
+        Panel(Modifier.fillMaxWidth()) {
+            MenuRow(Icons.Outlined.Code, "Kaynak kodu", "GitHub · maras-ulasim") { uri.openUri(REPO_URL) }
+            MenuRow(Icons.Outlined.Api, "Ulaşım API'si", "Kendi uygulaman için ücretsiz") { uri.openUri(API_DOCS_URL) }
+            MenuRow(Icons.Outlined.Terminal, "API'nin kaynak kodu", "GitHub · kahramankart-ulasim-api") { uri.openUri(API_REPO_URL) }
+        }
+        Text("Bağımsız bir uygulamadır; Belediye'nin ya da Kahramankart'ın resmî uygulaması değildir.\n" +
+            "Harita: MapLibre, OpenFreeMap, OpenStreetMap. Hat ve sefer verisi: Pallium / Kahramankart.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
     }
 }
 /** Diğer > Ayarlar. Seçimler cihazda saklanır. Bölümler kart içinde; düz liste yerine. */
@@ -1234,8 +1259,14 @@ private fun StopRangeSetting(current: Int, showAll: Boolean, onChange: (Int) -> 
 }
 @Composable
 private fun MenuRow(icon: ImageVector, title: String, subtitle: String, click: () -> Unit) {
-    ListItem(headlineContent = { Text(title) }, supportingContent = { Text(subtitle) }, leadingContent = { Icon(icon, null) },
-        trailingContent = { Icon(Icons.Outlined.ChevronRight, null) }, modifier = Modifier.clickable(onClick = click))
+    Row(Modifier.fillMaxWidth().clickable(onClick = click).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 @Composable
 private fun ReminderDialog(onDismiss: () -> Unit) {
