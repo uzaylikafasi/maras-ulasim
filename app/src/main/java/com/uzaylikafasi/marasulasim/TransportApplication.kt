@@ -20,6 +20,8 @@ class TransportApplication : Application() {
     }
     val modelUpdater by lazy { ModelUpdater(api, modelStore) }
     val repository by lazy { TransportRepository(api, DiskCache(this), OfflineProvider({ modelStore.model() })) }
+    /** Durak varışlarının ortak kaynağı (widget, sabit bildirim, uygulama): aynı durağa tek istek, son yanıt diskte. */
+    val arrivals by lazy { com.uzaylikafasi.marasulasim.data.StopArrivals({ id -> repository.fetch(com.uzaylikafasi.marasulasim.data.DEFAULT_SERVER, "", "/v1/stops/$id", true) }, File(filesDir, "varis")) }
     override fun onCreate() {
         super.onCreate()
         Reminders.channel(this)

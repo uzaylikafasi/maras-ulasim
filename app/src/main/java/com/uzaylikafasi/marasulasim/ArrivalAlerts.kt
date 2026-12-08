@@ -65,13 +65,14 @@ object ArrivalAlerts {
     const val CHANNEL = "arrival-alerts"
     const val SERVICE_CHANNEL = "bus-tracking"
     const val SERVICE_ID = 1100
+    const val DISMISS_ACTION = "com.uzaylikafasi.marasulasim.TRACKING_DISMISS"
     val revision = MutableStateFlow(0)
     private fun prefs(c: Context) = c.getSharedPreferences("arrival-alerts",Context.MODE_PRIVATE)
     @Synchronized fun list(c: Context): List<ArrivalAlert> = runCatching {
         JSONArray(prefs(c).getString("items","[]")).objects().map(::parseAlert)
     }.getOrDefault(emptyList())
     private fun write(c: Context, items: List<ArrivalAlert>) {
-        prefs(c).edit().putString("items",JSONArray(items.map { it.json() }).toString()).commit()
+        prefs(c).edit().putString("items",JSONArray(items.map { it.json() }).toString()).apply()
         revision.value++
     }
     @Synchronized fun add(c: Context, alert: ArrivalAlert) {
@@ -127,14 +128,23 @@ object ArrivalAlerts {
         androidx.core.app.NotificationCompat.Builder(c,if(ongoing) SERVICE_CHANNEL else CHANNEL).setSmallIcon(R.drawable.ic_stat_bus)
             .setPriority(if(ongoing) androidx.core.app.NotificationCompat.PRIORITY_LOW else androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
             .setContentTitle(title).setContentText(text).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(open(c)).setOngoing(ongoing).setOnlyAlertOnce(true).setAutoCancel(!ongoing).build()
+            .setContentIntent(open(c)).setOngoing(ongoing).setOnlyAlertOnce(true).setAutoCancel(!ongoing)
+            .apply { if(ongoing) setDeleteIntent(PendingIntent.getBroadcast(c,1101,Intent(c,TrackingDismissReceiver::class.java).setAction(DISMISS_ACTION),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }.build()
+}
+
+/** Takip bildirimi kaydırılınca takibi bırakır; hizmet bir sonraki turda uyarı kalmadığını görüp kapanır. */
+class TrackingDismissReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if(intent.action != ArrivalAlerts.DISMISS_ACTION) return
+        ArrivalAlerts.list(context).filter { it.active }.forEach { ArrivalAlerts.update(context,it.copy(active=false,status="Takibi kapattın")) }
+        context.stopService(Intent(context,ArrivalTrackingService::class.java))
+    }
 }
 
 /** Kullanıcının ekranda başlattığı, en çok iki saatlik dataSync ön plan hizmeti. Telefon GPS'i gerekmez. */
 class ArrivalTrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private var job: Job? = null
-    private var wake: PowerManager.WakeLock? = null
     override fun onBind(intent: Intent?) = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ArrivalAlerts.channels(this)
@@ -151,7 +161,6 @@ class ArrivalTrackingService : Service() {
     private suspend fun poll() {
         val app = application as TransportApplication
         val progressLoader = BusProgressLoader(app.repository)
-        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"maras:arrival").apply { acquire(ALERT_LIFETIME_MS+60_000) }
         val sessionStarted = SystemClock.elapsedRealtime()
         try {
             while(currentCoroutineContext().isActive) {
@@ -185,11 +194,10 @@ class ArrivalTrackingService : Service() {
                 delay(ALERT_POLL_MS)
             }
         } finally {
-            if(wake?.isHeld==true) wake?.release()
             ArrivalAlerts.list(this).filter { it.active }.forEach { ArrivalAlerts.update(this,it.copy(active=false,status="Takip durdu; yeniden uyarı kurabilirsin")) }
             androidx.core.app.ServiceCompat.stopForeground(this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf()
         }
     }
     override fun onTimeout(startId: Int, fgsType: Int) { job?.cancel(); androidx.core.app.ServiceCompat.stopForeground(this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf() }
-    override fun onDestroy() { scope.cancel(); if(wake?.isHeld==true) wake?.release(); super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }

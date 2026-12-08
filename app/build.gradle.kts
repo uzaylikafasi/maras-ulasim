@@ -66,6 +66,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")

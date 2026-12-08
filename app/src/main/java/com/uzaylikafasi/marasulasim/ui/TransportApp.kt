@@ -75,7 +75,8 @@ private val stopSaver = Saver<Stop?, String>(save = { it?.json()?.toString() ?: 
 })
 
 @Composable
-fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, showTracking: Boolean = false, onTrackingHandled: () -> Unit = {}) {
+fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, showTracking: Boolean = false, onTrackingHandled: () -> Unit = {},
+                 openStopId: Long? = null, onOpenStopHandled: () -> Unit = {}) {
     // Tema: Sistem (varsayılan) / Açık / Koyu. Renkler Theme.kt'de (petrol vurgu, gece lacivert).
     val themeMode = vm.settings.collectAsStateWithLifecycle().value.themeMode
     val dark = ThemeMode.isDark(themeMode, isSystemInDarkTheme())
@@ -123,6 +124,11 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         }
         LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.dismissMessage() } }
         val openStop: (Stop) -> Unit = { openedStop = it; vm.stopDetails(it) }
+        LaunchedEffect(openStopId) {
+            val id = openStopId ?: return@LaunchedEffect
+            (settings.stops.firstOrNull { it.id == id } ?: catalogStop(appContext, id))?.let { tab = 0; openStop(it) }
+            onOpenStopHandled()
+        }
         // Geri tuşu diğer sekmelerde önce haritaya döner; uygulama yalnız haritadayken kapanır
         BackHandler(enabled = tab != 0) { choosingOrigin = null; tab = 0 }
         LaunchedEffect(openedLine) { openedLine?.let { if (snapshots[it.key]?.stops == null) vm.lineStops(it) } }
@@ -195,6 +201,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         QuickAction(Icons.Outlined.TripOrigin, "Buradan", Modifier.weight(1f)) { origin = stop; vm.clearJourney(); tab = 2; openedStop = null }
                         QuickAction(Icons.Outlined.Flag, "Buraya", Modifier.weight(1f)) { destination = stop; vm.clearJourney(); tab = 2; openedStop = null }
                     }
+                    StopShortcuts(stop, onMessage = vm::notify)
                     var linesOpen by rememberSaveable(stop.id) { mutableStateOf(false) }
                     var showAllArrivals by rememberSaveable(stop.id) { mutableStateOf(false) }
                     stopLines[stop.id]?.let { codes ->
@@ -546,6 +553,38 @@ private fun FloatingNav(names: List<String>, icons: List<ImageVector>, selected:
         }
     }
 }
+
+/** Durağı ana ekrana widget olarak ekle ya da bildirime sabitle (sonraki otobüsler kilit ekranında görünür). */
+@Composable
+private fun StopShortcuts(stop: Stop, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    var pinned by remember(stop.id) { mutableStateOf(StopPin.pinned(context)?.id == stop.id) }
+    val pin = { if (StopPin.start(context, stop)) { pinned = true; onMessage("Durak bildirime sabitlendi. 90 dakika sonra kendiliğinden kapanır.") } }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pin() else onMessage("Bildirim izni verilmedi.")
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (com.uzaylikafasi.marasulasim.widget.WidgetPin.supported(context)) QuickAction(Icons.Outlined.Widgets, "Ana ekrana ekle", Modifier.weight(1f)) {
+            if (!com.uzaylikafasi.marasulasim.widget.WidgetPin.request(context, stop)) onMessage("Başlatıcın widget eklemeyi desteklemiyor. Ana ekranda boş yere basılı tut, Widget'lar'dan ekle.")
+        }
+        QuickAction(if (pinned) Icons.Outlined.NotificationsOff else Icons.Outlined.PushPin, if (pinned) "Sabitlemeyi kaldır" else "Bildirime sabitle",
+            Modifier.weight(1f), selected = pinned) {
+            when {
+                pinned -> { StopPin.stop(context); pinned = false }
+                Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> pin()
+            }
+        }
+    }
+}
+
+/** Gömülü durak listesinden tek durak (widget/bildirimden gelen kimlik için). */
+private fun catalogStop(context: android.content.Context, id: Long): Stop? = runCatching {
+    val stops = JSONObject(context.assets.open("all-stops.json").bufferedReader().use { it.readText() }).getJSONArray("stops")
+    (0 until stops.length()).map { stops.getJSONObject(it) }.firstOrNull { it.getLong("id") == id }
+        ?.let { o -> Stop(o.getLong("id"), o.optString("code"), o.optString("name"), o.getDouble("lat"), o.getDouble("lng")) }
+}.getOrNull()
 
 /** Gömülü durak listesindeki hat kodları (durak kimliğine göre). */
 private fun stopLineCodes(context: android.content.Context): Map<Long, List<String>> = runCatching {

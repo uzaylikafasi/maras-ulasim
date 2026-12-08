@@ -1,1 +1,5 @@
-<resources><string name="widget_description">Favori hatlara ve haritaya hızlı erişim.</string></resources>
+<resources>
+    <string name="widget_description">Favori duraklarına yaklaşan otobüsler.</string>
+    <string name="widget_stop">Seçtiğin durağa yaklaşan otobüsler.</string>
+    <string name="widget_next">Seçtiğin durağa gelen sıradaki otobüs.</string>
+</resources>
