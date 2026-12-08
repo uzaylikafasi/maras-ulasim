@@ -114,7 +114,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         LaunchedEffect(showTracking) { if(showTracking) { sheet="notifications"; tab=4; onTrackingHandled() } }
         val snackbar = remember { SnackbarHostState() }
         val appContext = LocalContext.current.applicationContext
-        val stopLines = remember { stopLineCodes(appContext) }
+        val stopLines by produceState(emptyMap<Long, List<String>>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StopCatalog.get(appContext).lines } }
         LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.monitor() } }
         LaunchedEffect(lifecycle, openedStop) {
             openedStop?.let { stop -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.watchStop(stop) } }
@@ -126,7 +126,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         val openStop: (Stop) -> Unit = { openedStop = it; vm.stopDetails(it) }
         LaunchedEffect(openStopId) {
             val id = openStopId ?: return@LaunchedEffect
-            (settings.stops.firstOrNull { it.id == id } ?: catalogStop(appContext, id))?.let { tab = 0; openStop(it) }
+            (settings.stops.firstOrNull { it.id == id } ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StopCatalog.get(appContext).byId[id] })?.let { tab = 0; openStop(it) }
             onOpenStopHandled()
         }
         // Geri tuşu diğer sekmelerde önce haritaya döner; uygulama yalnız haritadayken kapanır
@@ -578,22 +578,6 @@ private fun StopShortcuts(stop: Stop, onMessage: (String) -> Unit) {
         }
     }
 }
-
-/** Gömülü durak listesinden tek durak (widget/bildirimden gelen kimlik için). */
-private fun catalogStop(context: android.content.Context, id: Long): Stop? = runCatching {
-    val stops = JSONObject(context.assets.open("all-stops.json").bufferedReader().use { it.readText() }).getJSONArray("stops")
-    (0 until stops.length()).map { stops.getJSONObject(it) }.firstOrNull { it.getLong("id") == id }
-        ?.let { o -> Stop(o.getLong("id"), o.optString("code"), o.optString("name"), o.getDouble("lat"), o.getDouble("lng")) }
-}.getOrNull()
-
-/** Gömülü durak listesindeki hat kodları (durak kimliğine göre). */
-private fun stopLineCodes(context: android.content.Context): Map<Long, List<String>> = runCatching {
-    val stops = JSONObject(context.assets.open("all-stops.json").bufferedReader().use { it.readText() }).getJSONArray("stops")
-    (0 until stops.length()).mapNotNull { i ->
-        val o = stops.getJSONObject(i)
-        o.optJSONArray("lines")?.let { a -> o.getLong("id") to (0 until a.length()).map { a.getString(it) } }
-    }.toMap()
-}.getOrDefault(emptyMap())
 
 @Composable
 private fun MapRoundButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {

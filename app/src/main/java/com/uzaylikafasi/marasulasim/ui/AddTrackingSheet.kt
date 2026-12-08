@@ -29,10 +29,7 @@ fun AddTrackingSheet(onDismiss: () -> Unit, onChoose: (Stop, Arrival) -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         try {
-            catalog = withContext(Dispatchers.IO) {
-                JSONObject(app.assets.open("all-stops.json").bufferedReader().use { it.readText() }).getJSONArray("stops").objects()
-                    .map { Stop(it.getLong("id"),it.optString("code"),it.getString("name"),it.getDouble("lat"),it.getDouble("lng")) }
-            }
+            catalog = withContext(Dispatchers.IO) { StopCatalog.get(app).stops }
         } catch(e:CancellationException) { throw e } catch(_:Exception) { error="Durak listesi açılamadı. Geri dönüp yeniden dene." }
         finally { loading=false }
     }

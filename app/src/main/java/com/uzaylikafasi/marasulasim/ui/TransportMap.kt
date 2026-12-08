@@ -391,11 +391,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             iconAllowOverlap(true), iconIgnorePlacement(true)).apply { minZoom = STOP_MIN_ZOOM })
     }
 
-    private val stopCatalog: List<Stop> by lazy {
-        runCatching { JSONObject(context.assets.open("all-stops.json").bufferedReader().use { it.readText() })
-            .getJSONArray("stops").objects().map { o -> Stop(o.getLong("id"), o.optString("code"), o.optString("name"), o.getDouble("lat"), o.getDouble("lng")) }
-            }.getOrDefault(emptyList())
-    }
+    private val stopCatalog: List<Stop> get() = StopCatalog.get(context).stops
     private fun updateNearbyStops(style: Style) {
         val m = map ?: return
         if (m.cameraPosition.zoom < STOP_MIN_ZOOM) {

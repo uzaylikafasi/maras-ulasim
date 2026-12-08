@@ -28,5 +28,6 @@ class TransportApplication : Application() {
         Reminders.list(this).forEach { Reminders.schedule(this, it) }
         // Tahmin modeli günde bir kez, bağlantı varken güncellenir (küçük dosya).
         OfflineModelWorker.schedule(this)
+        com.uzaylikafasi.marasulasim.data.StopCatalog.preload(this)
     }
 }
