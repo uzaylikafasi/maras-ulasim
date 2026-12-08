@@ -50,28 +50,6 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val teal = Color(0xFF2563EB)
-private val lightColors = lightColorScheme(primary = teal, onPrimary = Color.White, primaryContainer = Color(0xFFDBEAFE), onPrimaryContainer = Color(0xFF1E3A8A),
-    secondary = Color(0xFF0891B2), secondaryContainer = Color(0xFFCFFAFE), onSecondaryContainer = Color(0xFF164E63),
-    tertiary = Color(0xFFEA580C), background = Color(0xFFF8FAFC), onBackground = Color(0xFF0F172A),
-    surface = Color.White, onSurface = Color(0xFF0F172A), surfaceVariant = Color(0xFFF1F5F9), onSurfaceVariant = Color(0xFF475569),
-    surfaceContainer = Color.White, surfaceContainerLow = Color(0xFFF8FAFC), surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFF1F5F9),
-    outline = Color(0xFFCBD5E1), outlineVariant = Color(0xFFE2E8F0),
-    onSecondary = Color.White, onTertiary = Color.White, tertiaryContainer = Color(0xFFFFEDD5), onTertiaryContainer = Color(0xFF7C2D12),
-    error = Color(0xFFDC2626), onError = Color.White, errorContainer = Color(0xFFFEE2E2), onErrorContainer = Color(0xFF7F1D1D),
-    inverseSurface = Color(0xFF1E293B), inverseOnSurface = Color(0xFFF1F5F9), inversePrimary = Color(0xFF93C5FD),
-    surfaceDim = Color(0xFFE2E8F0), surfaceBright = Color.White, surfaceContainerLowest = Color.White, surfaceTint = Color(0xFF2563EB))
-/** Koyu tema: siyah zemin, sarı (amber) vurgu, gri yüzeyler; metin/yüzey kontrastı en az 4,5:1. */
-private val darkColors = darkColorScheme(primary = Color(0xFFFFC107), onPrimary = Color.Black, primaryContainer = Color(0xFF3D3000), onPrimaryContainer = Color(0xFFFFE082),
-    secondary = Color(0xFFB8B8B8), onSecondary = Color.Black, secondaryContainer = Color(0xFF2A2A2A), onSecondaryContainer = Color(0xFFE0E0E0),
-    tertiary = Color(0xFFFFD54F), onTertiary = Color.Black, tertiaryContainer = Color(0xFF4A3B00), onTertiaryContainer = Color(0xFFFFE082),
-    background = Color.Black, onBackground = Color(0xFFEDEDED),
-    surface = Color(0xFF121212), onSurface = Color(0xFFEDEDED), surfaceVariant = Color(0xFF222222), onSurfaceVariant = Color(0xFFB8B8B8),
-    surfaceContainer = Color(0xFF181818), surfaceContainerLow = Color(0xFF0E0E0E), surfaceContainerHigh = Color(0xFF202020), surfaceContainerHighest = Color(0xFF2A2A2A),
-    outline = Color(0xFF6B6B6B), outlineVariant = Color(0xFF3A3A3A), error = Color(0xFFFF6B6B), onError = Color.Black,
-    errorContainer = Color(0xFF3A1212), onErrorContainer = Color(0xFFFFB4AB),
-    inverseSurface = Color(0xFFEDEDED), inverseOnSurface = Color(0xFF121212), inversePrimary = Color(0xFF6B5300),
-    surfaceDim = Color(0xFF0A0A0A), surfaceBright = Color(0xFF2E2E2E), surfaceContainerLowest = Color(0xFF080808), surfaceTint = Color(0xFFFFC107))
 /** Geçerli temanın koyu olup olmadığı (arka plan parlaklığından); sabit renkli birkaç öğe için. */
 private object LocalDark { val current: Boolean @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f }
 /** Durum çubuğu ve gezinme çubuğu simgeleri temaya göre; çubuklar saydam (kenardan kenara). */
@@ -83,10 +61,10 @@ private fun SystemBarsEffect(dark: Boolean) {
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
-        window.navigationBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         // Pencere zemini sistem temasına değil uygulama temasına uysun (telefon koyu, uygulama açıkken siyah şerit kalmasın ve tersi)
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) android.graphics.Color.BLACK else android.graphics.Color.parseColor("#F8FAFC")))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor(if (dark) "#0B111C" else "#F4F6F8")))
     }
 }
 private fun hex(value: String) = Color(android.graphics.Color.parseColor(value))
@@ -98,11 +76,11 @@ private val stopSaver = Saver<Stop?, String>(save = { it?.json()?.toString() ?: 
 
 @Composable
 fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, showTracking: Boolean = false, onTrackingHandled: () -> Unit = {}) {
-    // Tema: Sistem (varsayılan) / Açık / Koyu. Açık: Ömer'in ulaşım mavisi; Koyu: siyah zemin, sarı vurgu, gri yüzeyler.
+    // Tema: Sistem (varsayılan) / Açık / Koyu. Renkler Theme.kt'de (petrol vurgu, gece lacivert).
     val themeMode = vm.settings.collectAsStateWithLifecycle().value.themeMode
     val dark = ThemeMode.isDark(themeMode, isSystemInDarkTheme())
     SystemBarsEffect(dark)
-    MaterialTheme(colorScheme = if (dark) darkColors else lightColors) {
+    MaterialTheme(colorScheme = if (dark) darkColors else lightColors, typography = appTypography) {
         UpdatePrompt()
         val settings by vm.settings.collectAsStateWithLifecycle()
         val snapshots by vm.snapshots.collectAsStateWithLifecycle()
@@ -113,7 +91,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         val message by vm.message.collectAsStateWithLifecycle()
         val lineStops by vm.lineStops.collectAsStateWithLifecycle()
         val tracked by vm.tracked.collectAsStateWithLifecycle()
-        val offlineButton by vm.offlineButton.collectAsStateWithLifecycle()
+        val estimating by vm.estimating.collectAsStateWithLifecycle()
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var query by rememberSaveable { mutableStateOf("") }
@@ -150,27 +128,25 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         LaunchedEffect(openedLine) { openedLine?.let { if (snapshots[it.key]?.stops == null) vm.lineStops(it) } }
         val names = listOf("Harita", "Ara", "Yolculuk", "Favoriler", "Diğer")
         val icons = listOf(Icons.Outlined.Map, Icons.Outlined.Search, Icons.Outlined.Route, Icons.Outlined.StarOutline, Icons.Outlined.MoreHoriz)
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface, actionColor = MaterialTheme.colorScheme.primary) } }, topBar = {
-            if (tab != 0) TopAppBar(title = { Column {
-                Text(if (tab == 0) "Maraş Ulaşım" else names[tab], fontWeight = FontWeight.SemiBold)
-                if (tab == 0) Text("Hatların, tek haritada", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-            } }, actions = {
-                OfflineModeButton(offlineButton, vm::toggleOffline, Modifier.padding(end = 4.dp))
-            })
-        }, bottomBar = {
-            NavigationBar {
-                names.forEachIndexed { index, name -> NavigationBarItem(selected = tab == index, onClick = { choosingOrigin = null; tab = index },
-                    icon = { Icon(icons[index], name) }, label = { Text(name) }) }
+        // Standart üst çubuk ve alt gezinme yerine: harita tam ekran, sekme başlığı sade metin, gezinme yüzen hap.
+        Scaffold(snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 76.dp)) { data -> Snackbar(data, shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+            containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
+            if (tab != 0) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(names[tab], Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                EstimateBadge(estimating, vm::explainEstimate)
             }
         }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
+                Box(Modifier.fillMaxSize().then(if (tab == 0) Modifier else Modifier.padding(bottom = 72.dp).navigationBarsPadding())) {
                 when (tab) {
                     0 -> MapScreen(settings, snapshots.values.toList(), focusedStop, openStop, tracked, vm::stopTracking,
                         onTrackedInfo = { t -> openedArrival=t.stop to Arrival(t.line.code,t.plate,"Süre belirtilmedi",t.vehicle()?.nextStop.orEmpty(),name=t.line.name,direction=t.line.directionName,lineId=t.line.id.toString()) },
                         onSearch = { tab = 1 }, onLine = { openedLine = it }, onSelect = vm::select, onRemove = vm::removeFromMap,
                         onVehicle = { line, vehicle -> openedVehicle = line to vehicle }, onShowVehicles = vm::showVehicles,
-                        offline = offlineButton, onOffline = vm::toggleOffline, onMapFailed = vm::mapLoadFailed,
+                        estimating = estimating, onEstimate = vm::explainEstimate, onMapFailed = vm::mapLoadFailed,
                         onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() }, onLocate = onLocate,
                         onPlace = { name, at -> nearbyTitle = name; sheet = "nearby"; vm.nearby(at.latitude, at.longitude) })
                     1 -> SearchScreen(query, onQuery = { query = it; vm.search(it) }, search, settings, vm::favorite, vm::favorite,
@@ -192,6 +168,8 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         onSearch = { tab = 1 })
                     else -> MoreScreen(onSheet = { sheet = it; if (it == "announcements") vm.extra("/v1/announcements") })
                 }
+                }
+                FloatingNav(names, icons, tab, Modifier.align(Alignment.BottomCenter)) { choosingOrigin = null; tab = it }
             }
         }
         if (openedStop != null) {
@@ -228,7 +206,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                             codes.forEach { code -> LineBadgeButton(code, code in settings.favoriteCodes, onLongClick = { vm.favoriteCode(code) }) {
                                 query = code; vm.search(code); tab = 1; openedStop = null; vm.clearDetail() } }
                         }
-                        if (linesOpen) Text("Hat numarasına basılı tutarak favorilere ekleyebilirsin.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (linesOpen) Text("Favori için hat numarasına basılı tut.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Yaklaşan otobüsler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -272,7 +250,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         // Kalabalık duraklarda ilk 3 otobüs; gerisi "Tümünü göster" ile açılır
                         val shown = if (showAllArrivals) rows else rows.take(3)
                         shown.forEachIndexed { index, (arrival, between, lights) -> AnimatedListItem(index) {
-                            ArrivalCard(arrival, between, lights, vm.lightLearner.waitingAtLight(arrival.plate, now), settings,
+                            ArrivalCard(arrival, between, lights, vm.lightLearner.waitingAtLight(arrival.plate, now), settings, result.offline,
                                 { if (settings.trackOnTap && arrival.plate.isNotBlank()) track?.invoke(arrival) else openedArrival = stop to arrival })
                         } }
                         if (rows.size > 3) TextButton(onClick = { showAllArrivals = !showAllArrivals }, modifier = Modifier.fillMaxWidth()) {
@@ -349,7 +327,6 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
             "announcements", "timetable", "nearby" -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 650.dp).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text(when (sheet) { "announcements" -> "Duyurular"; "timetable" -> "Sefer saatleri"; else -> nearbyTitle?.let { "$it · yakındaki duraklar" } ?: "Yakınımdaki duraklar" }, style = MaterialTheme.typography.titleLarge)
-                        if (sheet == "nearby") Text("Durağa dokun, yaklaşan otobüsler açılsın.", color = MaterialTheme.colorScheme.secondary)
                         StateNotice(extra) }
                     extra.result?.let { result ->
                         item { Freshness(result) }
@@ -404,7 +381,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                       onSearch: () -> Unit, onLine: (Line) -> Unit, onSelect: (Line) -> Unit, onRemove: (Line) -> Unit,
                       onVehicle: (Line, Vehicle) -> Unit, onShowVehicles: (Boolean) -> Unit,
                       onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, onPlace: (String, Coordinate) -> Unit,
-                      offline: OfflineButtonState = OfflineButtonState(false, false, false, false), onOffline: () -> Unit = {}, onMapFailed: () -> Unit = {}) {
+                      estimating: Boolean = false, onEstimate: () -> Unit = {}, onMapFailed: () -> Unit = {}) {
     var locate by remember { mutableStateOf<Pair<Long, Coordinate>?>(null) }
     var mapError by remember { mutableStateOf<String?>(null) }
     var mapAttempt by remember { mutableIntStateOf(0) }
@@ -421,19 +398,19 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                 follow = tracked?.let { t -> trackedBus?.let { it.coordinate to t.stop } }, onStopClick = onStop, onVehicleClick = onVehicle,
                 onPlaceClick = onPlace, onError = { mapError = it; if (it != null) onMapFailed() })
         }
-        Column(Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(onClick = onSearch, modifier = Modifier.weight(1f), shape = mapCardShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Ara", Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                        Text("Hat ya da durak ara", Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 if(tracked==null) MapRoundButton(if (settings.showVehicles) Icons.Outlined.DirectionsBus else Icons.Outlined.BusAlert,
                     if (settings.showVehicles) "Otobüsleri gizle" else "Otobüsleri göster", active = settings.showVehicles) { onShowVehicles(!settings.showVehicles) }
-                OfflineModeButton(offline, onOffline)
             }
+            EstimateBadge(estimating, onEstimate)
             tracked?.let { t ->
                 Surface(modifier = Modifier.widthIn(max = 420.dp), shape = mapCardShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
                     Row(Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -458,7 +435,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                 items(groups.keys.toList(), key = { it }) { code ->
                     val line = groups.getValue(code).first()
                     val on = settings.isOnMap(code)
-                    val color = if (on) hex(lineColorFor(code, mapCodes, LocalDark.current)) else Color(0xFF94A3B8)
+                    val color = if (on) hex(lineColorFor(code, mapCodes, LocalDark.current)) else MaterialTheme.colorScheme.outline
                     Surface(onClick = { onSelect(line) }, shape = RoundedCornerShape(50), color = if (on) color else MaterialTheme.colorScheme.surface, shadowElevation = 4.dp,
                         modifier = Modifier.animateItem()) {
                         Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -472,7 +449,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                 }
             }
             mapError?.let {
-                ElevatedCard {
+                Panel {
                     Column(Modifier.padding(12.dp)) {
                         Text(it, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { mapAttempt++ }) { Text("Haritayı yeniden yükle") }
@@ -481,15 +458,15 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
             }
         }
         // Konumum: izin istenir, mavi nokta açılır ve harita konuma gelir
-        SmallFloatingActionButton(onClick = { onLocate { lat, lng -> locate = System.currentTimeMillis() to Coordinate(lat, lng) } }, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 148.dp),
+        SmallFloatingActionButton(onClick = { onLocate { lat, lng -> locate = System.currentTimeMillis() to Coordinate(lat, lng) } }, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 212.dp),
             containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary, shape = CircleShape) {
             Icon(Icons.Outlined.GpsFixed, "Konumuma git")
         }
         // Yakınımdaki duraklar: konumdan en yakın duraklar ve yaklaşan otobüsler
-        ExtendedFloatingActionButton(onClick = onNearby, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).padding(bottom = 72.dp),
+        ExtendedFloatingActionButton(onClick = onNearby, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(12.dp).padding(bottom = 136.dp),
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             icon = { Icon(Icons.Outlined.NearMe, null) }, text = { Text("Yakınımdaki") })
-        androidx.compose.animation.AnimatedVisibility(visible = snapshots.isEmpty(), modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).widthIn(max = 420.dp),
+        androidx.compose.animation.AnimatedVisibility(visible = snapshots.isEmpty(), modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(12.dp).padding(bottom = 64.dp).widthIn(max = 420.dp),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
             Surface(shape = mapCardShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
@@ -497,13 +474,13 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
                         Icon(Icons.Outlined.TipsAndUpdates, null, Modifier.padding(8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     }
-                    Text("Bir hat ara ya da haritada durağa, önemli bir yere dokun.", Modifier.padding(start = 12.dp),
+                    Text("Hat ara ya da haritada bir durağa dokun.", Modifier.padding(start = 12.dp),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         // Küçük özet: yalnız görünen hat varken; dokununca ayrıntılar açılır
-        if (snapshots.isNotEmpty()) Surface(Modifier.align(Alignment.BottomStart).padding(12.dp).widthIn(max = 440.dp), shape = mapCardShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
+        if (snapshots.isNotEmpty()) Surface(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(12.dp).padding(bottom = 64.dp).widthIn(max = 440.dp), shape = mapCardShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
             Column(Modifier.padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
                     val codes = snapshots.map { it.line.code }.distinct()
@@ -547,6 +524,29 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
     }
 }
 
+/** Yüzen alt gezinme: seçili sekme dolu hap içinde adıyla, ötekiler yalnız simge. */
+@Composable
+private fun FloatingNav(names: List<String>, icons: List<ImageVector>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    Surface(modifier.navigationBarsPadding().padding(bottom = 10.dp, start = 12.dp, end = 12.dp), shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp, tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(6.dp).animateContentSize(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            names.forEachIndexed { index, name ->
+                val on = index == selected
+                Surface(onClick = { onSelect(index) }, shape = RoundedCornerShape(22.dp),
+                    color = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { role = androidx.compose.ui.semantics.Role.Tab; stateDescription = if (on) "Seçili" else "" }) {
+                    Row(Modifier.heightIn(min = 44.dp).padding(horizontal = if (on) 16.dp else 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icons[index], name, Modifier.size(22.dp))
+                        if (on) Text(name, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Gömülü durak listesindeki hat kodları (durak kimliğine göre). */
 private fun stopLineCodes(context: android.content.Context): Map<Long, List<String>> = runCatching {
     val stops = JSONObject(context.assets.open("all-stops.json").bufferedReader().use { it.readText() }).getJSONArray("stops")
@@ -568,8 +568,8 @@ private fun MapRoundButton(icon: ImageVector, label: String, active: Boolean = f
 @Composable
 private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(16.dp),
-        color = if (selected) (if (LocalDark.current) Color(0xFF4A3B00) else Color(0xFFFEF3C7)) else MaterialTheme.colorScheme.primaryContainer,
-        contentColor = if (selected) (if (LocalDark.current) Color(0xFFFFE082) else Color(0xFFB45309)) else MaterialTheme.colorScheme.onPrimaryContainer) {
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer) {
         Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, null, Modifier.size(22.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -591,32 +591,55 @@ private fun LineBadgeButton(code: String, favorite: Boolean = false, onLongClick
 
 @Composable
 private fun ArrivalCard(arrival: Arrival, stopsBetween: Int? = null, lightsAhead: Int = 0, waitingAtLight: Boolean = false,
-                        settings: Settings = Settings(), onClick: (() -> Unit)? = null) {
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = "Otobüs bilgileri", onClick = onClick) else Modifier)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        settings: Settings = Settings(), estimate: Boolean = false, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(shape).clickable(onClickLabel = "Otobüs bilgileri", onClick = onClick) else Modifier)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val badgeColor = hex(badgeColorFor(arrival.code, LocalDark.current))
-            Surface(shape = RoundedCornerShape(12.dp), color = badgeColor, contentColor = badgeContentColor(badgeColor)) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.DirectionsBus, null, Modifier.size(16.dp))
-                    Text(arrival.code, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-                }
+            Surface(shape = RoundedCornerShape(12.dp), color = badgeColor, contentColor = badgeContentColor(badgeColor), modifier = Modifier.widthIn(min = 52.dp)) {
+                Text(arrival.code, Modifier.padding(horizontal = 8.dp, vertical = 10.dp), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val heading = arrival.direction.ifBlank { arrival.name }.ifBlank { arrival.nextStop }
+                if (heading.isNotBlank()) Text(heading, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val base = secondsOf(arrival)
-                val extra = if (base == null) 0 else padSeconds(stopsBetween, settings.stopPad, lightsAhead, settings.lightPad)
-                Text(if (base != null && extra > 0) formatDuration(base + extra) else arrival.remaining, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                // Kaynak süresi kendi ayarıyla gösterilir (payların açık olup olmamasından bağımsız).
                 val sourceParts = arrivalSourceParts(arrival.remaining, base != null, settings.showSourceTime, stopsBetween, settings.stopPad, lightsAhead, settings.lightPad)
-                if (sourceParts.isNotEmpty()) Text(sourceParts.joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (waitingAtLight && settings.lightPad) Text("Işık yakınında bekliyor", style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold, color = if (LocalDark.current) Color(0xFFFF8A80) else Color(0xFFDC2626))
-                Text(listOfNotNull(arrival.distance.takeIf { it.isNotBlank() }, arrival.plate.takeIf { it.isNotBlank() }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (arrival.nextStop.isNotBlank()) Text("Sonraki durak: ${arrival.nextStop}", style = MaterialTheme.typography.bodySmall,
+                val meta = listOfNotNull(arrival.plate.takeIf { it.isNotBlank() }, arrival.distance.takeIf { it.isNotBlank() }) + sourceParts
+                if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (arrival.nextStop.isNotBlank() && arrival.nextStop != heading) Text("Sonraki durak: ${arrival.nextStop}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (waitingAtLight && settings.lightPad) Text("Işık yakınında bekliyor", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error)
             }
+            ArrivalTime(arrival, stopsBetween, lightsAhead, settings, estimate)
+        }
+    }
+}
+
+/** Sağda büyük dakika; altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
+@Composable
+private fun ArrivalTime(arrival: Arrival, stopsBetween: Int?, lightsAhead: Int, settings: Settings, estimate: Boolean) {
+    val base = secondsOf(arrival)
+    val total = base?.let { it + padSeconds(stopsBetween, settings.stopPad, lightsAhead, settings.lightPad) }
+    val dark = LocalDark.current
+    val tone = if (estimate) (if (dark) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
+    Column(horizontalAlignment = Alignment.End) {
+        when {
+            total == null -> Text(arrival.remaining, style = MaterialTheme.typography.titleSmall, color = tone, maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(max = 96.dp))
+            total < 60 -> Text("Şimdi", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = tone)
+            else -> Row(verticalAlignment = Alignment.Bottom) {
+                Text("${if (estimate) "~" else ""}${(total + 30) / 60}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = tone)
+                Text("dk", Modifier.padding(start = 2.dp, bottom = 3.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val dot = if (estimate) tone else (if (dark) Ink.LiveN else Ink.Live)
+            Box(Modifier.size(6.dp).background(dot, CircleShape))
+            Text(if (estimate) "tahmin" else "canlı", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall, color = dot)
         }
     }
 }
@@ -643,7 +666,7 @@ private fun AnimatedListItem(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun NearbyStopCard(stop: Stop, meters: Int?, lines: List<String>, favorite: Boolean, onClick: () -> Unit, onFavorite: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Panel(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stop.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -654,7 +677,6 @@ private fun NearbyStopCard(stop: Stop, meters: Int?, lines: List<String>, favori
                     lines.take(8).forEach { SmallBadge(it, hex(badgeColorFor(it, LocalDark.current))) }
                     if (lines.size > 8) Text("+${lines.size - 8}", style = MaterialTheme.typography.labelMedium)
                 }
-                Text("Yaklaşan otobüsler için dokun", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
             IconButton(onClick = onFavorite) { Icon(if (favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline, "${stop.name} favori") }
         }
@@ -706,7 +728,7 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, state: LoadSt
                 { onFavoriteLine(line) }, { onSelect(line) }, { onLine(line) }) }
             if (filter != 1) items(results?.stops.orEmpty(), key = { "stop-${it.id}" }) { stop -> StopRow(stop,
                 settings.stops.any { it.id == stop.id }, { onStop(stop) }, { onFavoriteStop(stop) }) }
-            if (results != null && results.lines.isEmpty() && results.stops.isEmpty()) item { Text("Sonuç bulunamadı. Başka bir ad veya numara dene.") }
+            if (results != null && results.lines.isEmpty() && results.stops.isEmpty()) item { Text("Sonuç yok.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (state.result != null && results == null) item { Notice("Arama yanıtı okunamadı. Tekrar dene.") }
         }
         item { Spacer(Modifier.height(16.dp)) }
@@ -722,7 +744,7 @@ private fun FavoritesScreen(s: Settings, onFavoriteLine: (Line) -> Unit, onFavor
             Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.StarOutline, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
                 Text("Henüz favorin yok", style = MaterialTheme.typography.titleLarge)
-                Text("Bir hat ya da durak açıp yıldıza dokun. Haritaya eklemek favori yapmaz; favoriler yalnız senin seçtiklerin.",
+                Text("Hat ya da durak açıp yıldıza dokun.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                 Button(onClick = onSearch) { Icon(Icons.Outlined.Search, null); Text("Hat ve durak ara", Modifier.padding(start = 8.dp)) }
             }
@@ -734,12 +756,12 @@ private fun FavoritesScreen(s: Settings, onFavoriteLine: (Line) -> Unit, onFavor
                     lineGroups.forEach { (code, directions) ->
                         val on = s.isOnMap(code)
                         val color = Color(android.graphics.Color.parseColor(lineColorFor(code, s.visibleCodes().ifEmpty { lineGroups.keys.toList() }, LocalDark.current)))
-                        ElevatedCard(onClick = { onLine(directions.first()) }, modifier = Modifier.widthIn(min = 160.dp, max = 260.dp)) {
+                        Panel(onClick = { onLine(directions.first()) }, modifier = Modifier.widthIn(min = 160.dp, max = 260.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     CodeBadge(code, color)
                                     Spacer(Modifier.weight(1f))
-                                    IconButton(onClick = { directions.forEach(onFavoriteLine) }) { Icon(Icons.Outlined.Star, "$code favorisini kaldır", tint = Color(0xFFFFB020)) }
+                                    IconButton(onClick = { directions.forEach(onFavoriteLine) }) { Icon(Icons.Outlined.Star, "$code favorisini kaldır", tint = MaterialTheme.colorScheme.primary) }
                                 }
                                 Text(directions.first().name.substringBefore(" (").ifBlank { directions.joinToString(" · ") { it.directionName } },
                                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
@@ -756,16 +778,16 @@ private fun FavoritesScreen(s: Settings, onFavoriteLine: (Line) -> Unit, onFavor
         if (s.stops.isNotEmpty()) {
             item { SectionTitle(Icons.Outlined.LocationOn, "Duraklar") }
             items(s.stops, key = { "stop-${it.id}" }) { stop ->
-                ElevatedCard(onClick = { onStop(stop) }, modifier = Modifier.fillMaxWidth()) {
+                Panel(onClick = { onStop(stop) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
                             Icon(Icons.Outlined.LocationOn, null, Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(stop.name, fontWeight = FontWeight.Medium)
-                            Text("Durak ${stop.code} · dokun, yaklaşan otobüsleri gör", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Text("Durak ${stop.code}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }
-                        IconButton(onClick = { onFavoriteStop(stop) }) { Icon(Icons.Outlined.Star, "${stop.name} favorisini kaldır", tint = Color(0xFFFFB020)) }
+                        IconButton(onClick = { onFavoriteStop(stop) }) { Icon(Icons.Outlined.Star, "${stop.name} favorisini kaldır", tint = MaterialTheme.colorScheme.primary) }
                     }
                 }
             }
@@ -799,7 +821,7 @@ private fun SectionTitle(icon: ImageVector, text: String) {
 
 @Composable
 private fun LineRow(line: Line, settings: Settings, favorite: () -> Unit, select: () -> Unit, open: () -> Unit) {
-    OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth()) {
+    Panel(onClick = open, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CodeBadge(line.code)
@@ -859,26 +881,15 @@ private fun OfflineNotice(result: ApiResult) {
     }
 }
 
-/**
- * Sağ üstteki çevrimdışı mod düğmesi. Dış alan sabit (diğer öğeler kaymaz); bağlantı kötüyken yuvarlak yüzey büyür.
- * Açık: dolu vurgu rengi; kapalı: yüzey rengi; büyük: dikkat rengi. Yalnız tema renkleri.
- */
+/** Veri canlı değilken görünen küçük işaret (mor = tahmin). Dokununca kısa açıklama. Canlıyken hiç yer kaplamaz. */
 @Composable
-fun OfflineModeButton(state: OfflineButtonState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    if (!state.visible) return
-    val size by androidx.compose.animation.core.animateDpAsState(if (state.enlarged) 58.dp else 50.dp, androidx.compose.animation.core.tween(350), label = "offline-size")
-    val scheme = MaterialTheme.colorScheme
-    val container = when { state.on -> scheme.tertiary; state.enlarged -> scheme.tertiaryContainer; else -> scheme.surface }
-    val content = when { state.on -> scheme.onTertiary; state.enlarged -> scheme.onTertiaryContainer; else -> scheme.primary }
-    val description = when {
-        state.on -> "Çevrimdışı tahmin açık. Kapatmak için dokun."
-        state.enlarged -> "Bağlantı zayıf. Çevrimdışı tahmini açmak için dokun."
-        else -> "Çevrimdışı tahmin kapalı. Açmak için dokun."
-    }
-    Box(modifier.size(58.dp), contentAlignment = Alignment.Center) {
-        Surface(onClick = onClick, enabled = state.clickable, shape = CircleShape, color = container, contentColor = content, shadowElevation = 6.dp,
-            modifier = Modifier.size(size).semantics { stateDescription = if (state.on) "Açık" else "Kapalı"; role = androidx.compose.ui.semantics.Role.Switch }) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.WifiOff, description, Modifier.size(if (state.enlarged) 28.dp else 24.dp)) }
+fun EstimateBadge(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!visible) return
+    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shadowElevation = 2.dp) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.WifiOff, null, Modifier.size(16.dp))
+            Text("Tahmin", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -905,11 +916,11 @@ private fun JourneyScreen(origin: Stop?, destination: Stop?, state: LoadState, d
     LazyColumn(Modifier.padding(horizontal = 16.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Nasıl giderim?", style = MaterialTheme.typography.headlineSmall)
-            OutlinedCard(onClick = { onChoose(true) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Panel(onClick = { onChoose(true) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Column(Modifier.padding(16.dp)) { Text("Başlangıç", style = MaterialTheme.typography.labelMedium); Text(origin?.name ?: "Başlangıç durağı seç") }
             }
             Box(Modifier.fillMaxWidth()) { IconButton(onClick = onSwap, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Outlined.SwapVert, "Başlangıç ve varışı değiştir") } }
-            OutlinedCard(onClick = { onChoose(false) }, modifier = Modifier.fillMaxWidth()) {
+            Panel(onClick = { onChoose(false) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) { Text("Varış", style = MaterialTheme.typography.labelMedium); Text(destination?.name ?: "Varış durağı seç") }
             }
         }
@@ -939,7 +950,7 @@ private fun JourneyScreen(origin: Stop?, destination: Stop?, state: LoadState, d
 }
 @Composable
 private fun RouteCard(route: JourneyRoute) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${route.depart ?: "?"} → ${route.arrive ?: "?"}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -990,7 +1001,7 @@ private fun Timetables(result: ApiResult) {
 @Composable
 private fun MoreScreen(onSheet: (String) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MenuRow(Icons.Outlined.Settings, "Ayarlar", "Özellikleri aç veya kapat") { onSheet("settings") }
+        MenuRow(Icons.Outlined.Settings, "Ayarlar", "Tema, harita ve bildirimler") { onSheet("settings") }
         MenuRow(Icons.Outlined.Campaign, "Duyurular", "Yol ve güzergâh değişiklikleri") { onSheet("announcements") }
         MenuRow(Icons.Outlined.NotificationsActive, "Bildirimler", "Takip, varış uyarıları ve saatli hatırlatmalar") { onSheet("notifications") }
         val uri = LocalUriHandler.current
@@ -1018,13 +1029,8 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
                     modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.themeMode(mode) })
             }
             SettingSwitch(Icons.Outlined.Map, "Koyu temada koyu harita", "Varsayılan açık. Kapatırsan harita koyu temada da açık renkli kalır", settings.darkMap, vm::darkMap)
-            Text("Çevrimdışı mod", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            OfflineMode.entries.forEach { mode ->
-                ListItem(headlineContent = { Text(mode.title) }, supportingContent = { Text(mode.subtitle) },
-                    leadingContent = { RadioButton(selected = settings.offlineMode == mode, onClick = null) },
-                    modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { vm.offlineMode(mode) })
-            }
-            if (settings.offlineMode != OfflineMode.OFF) Text("Tahmin modeli: ${vm.offlineInfo}. Günde bir kez kendiliğinden güncellenir (küçük dosya).",
+            Text("Bağlantı yokken", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text("Canlı veri 3 saniyede gelmezse son kayıt ya da tarifeden tahmin gösterilir, canlı veri gelince yerine geçer. Tahmin modeli: ${vm.offlineInfo}.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
             Text("Varış süresi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
             SettingSwitch(Icons.Outlined.Info, "Kaynak süresi", "Kaynağın verdiği çiğ süreyi göster (durak/ışık payı eklenmeden)", settings.showSourceTime, vm::showSourceTime)

@@ -61,7 +61,7 @@ fun AddTrackingSheet(onDismiss: () -> Unit, onChoose: (Stop, Arrival) -> Unit) {
                 item { OutlinedTextField(query,{ query=it },label={ Text("Durak adı veya kodu") },singleLine=true,modifier=Modifier.fillMaxWidth()) }
                 item { Text(if(query.isBlank()) "Uyarının verileceği durağı ara, ardından yaklaşan otobüsü seç." else if(!loading && matches.isEmpty()) "Eşleşen durak yok." else "Bir durak seç.") }
                 items(matches,key={ it.id }) { stop ->
-                    OutlinedCard(onClick={ selected=stop; error=null; loading=true },modifier=Modifier.fillMaxWidth()) {
+                    Panel(onClick = { selected=stop; error=null; loading=true },modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) { Text(stop.name); Text(stop.code,style=MaterialTheme.typography.bodySmall) }
                     }
                 }
@@ -70,10 +70,10 @@ fun AddTrackingSheet(onDismiss: () -> Unit, onChoose: (Stop, Arrival) -> Unit) {
                     Text(selected!!.name,style=MaterialTheme.typography.titleMedium)
                     Row { TextButton(onClick={ selected=null; arrivals=emptyList(); error=null; loading=false }) { Text("Durağı değiştir") }
                         TextButton(enabled=!loading,onClick={ refresh++ }) { Text("Yenile") } }
-                    if(!loading && arrivals.isEmpty() && error==null) Text("Bu durağa yaklaşan otobüs bildirilmedi. Biraz sonra yenileyebilirsin.")
+                    if(!loading && arrivals.isEmpty() && error==null) Text("Bu durağa yaklaşan otobüs yok.")
                 }
                 items(arrivals,key={ "${it.lineId}:${it.plate}" }) { bus ->
-                    OutlinedCard(onClick={ selected?.let { onChoose(it,bus) } },modifier=Modifier.fillMaxWidth()) {
+                    Panel(onClick = { selected?.let { onChoose(it,bus) } },modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text("${bus.code} · ${bus.plate}",style=MaterialTheme.typography.titleSmall)
                             Text(bus.direction.ifBlank { bus.name }); Text("Kaynak tahmini: ${bus.remaining}")

@@ -84,25 +84,16 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         quality.record(false, 5_000, now)
         _connectionBad.value = quality.isBad(now)
     }
-    val offlineButton: StateFlow<OfflineButtonState> = combine(settings, _connectionBad, _networkWeak, _servedOffline) { s, bad, weak, served ->
-        OfflinePolicy.button(s.offlineConfig, bad || weak, served)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, OfflineButtonState(false, false, false, false))
+    /** Ekrandaki veri kayıtlı kopya ya da tahmin mi (bağlantı yavaş/yok). Haritada küçük "Tahmin" işareti gösterir. */
+    val estimating: StateFlow<Boolean> = _servedOffline.asStateFlow()
     val offlineInfo: String get() = app.modelStore.current()?.let {
         (if (it.source == ModelSource.DOWNLOADED) "indirilen" else "gömülü") + " model · " + it.meta.builtAt.take(10)
     } ?: "model yok"
-    fun offlineMode(mode: OfflineMode) = action { app.store.setOfflineMode(mode) }
     fun themeMode(mode: ThemeMode) = action { app.store.setThemeMode(mode) }
     fun darkMap(on: Boolean) = action { app.store.setDarkMap(on) }
-    /** Düğme: çevrimdışı tahmini aç/kapat (yalnız Düğme kipinde). Otomatik kipte açıklama gösterir. */
-    fun toggleOffline() = action {
-        val s = settings.value
-        when (s.offlineMode) {
-            OfflineMode.BUTTON -> app.store.setOfflineOn(!s.offlineOn)
-            OfflineMode.AUTO -> notify("Otomatik mod: bağlantı kopunca çevrimdışı tahmin kendiliğinden kullanılır. Ayarlardan değiştirebilirsin.")
-            OfflineMode.OFF -> Unit
-        }
-    }
-    private fun pollMillis(base: Long) = if (settings.value.offlineConfig.let { OfflinePolicy.serveBeforeNetwork(it) } || _servedOffline.value) maxOf(base, 60_000L) else base
+    fun explainEstimate() = notify("Bağlantı yavaş ya da yok. Süreler son kayıttan ya da tarifeden tahmin; canlı veri gelince yenilenir.")
+    // Tahminle yanıt verilirken ağ yine denenir ama daha seyrek (pil/veri).
+    private fun pollMillis(base: Long) = if (_servedOffline.value) maxOf(base, 30_000L) else base
 
     fun dismissMessage() { _message.value = null }
     fun notify(message: String) { _message.value = message }
@@ -209,10 +200,10 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
             delay(350)
             val path = searchPath(query.trim().take(100))
             _search.value = LoadState(true, withContext(Dispatchers.IO) { repository.cached(connection.server, path, connection.apiKey) })
-            _search.value = load(path, connection)
+            _search.value = load(path, connection) { _search.value = it }
         }
     }
-    private suspend fun load(path: String, s: Settings = settings.value, live: Boolean = false): LoadState {
+    private suspend fun load(path: String, s: Settings = settings.value, live: Boolean = false, onEarly: ((LoadState) -> Unit)? = null): LoadState {
         val started = System.nanoTime() / 1_000_000
         fun measure(ok: Boolean) {
             val now = System.nanoTime() / 1_000_000
@@ -220,7 +211,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
             _connectionBad.value = quality.isBad(now)
         }
         return try {
-            val r = withContext(Dispatchers.IO) { repository.fetch(s.server, s.apiKey, path, live) }
+            val r = withContext(Dispatchers.IO) { repository.fetch(s.server, s.apiKey, path, live, onEarly?.let { cb -> { early: ApiResult -> _servedOffline.value = early.offline || early.stale; cb(LoadState(true, early)) } }) }
             if (r.offline) _servedOffline.value = true else { _servedOffline.value = false; measure(ok = !r.stale) }
             LoadState(result = r)
         }
@@ -258,7 +249,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         detailJob = viewModelScope.launch { _detail.value = loadStop(stop); stopVehicles() }
     }
     private suspend fun loadStop(stop: Stop): LoadState = try {
-        LoadState(result = withContext(Dispatchers.IO) { stopLoader.fetch(stop, settings.value) { _detail.value = LoadState(result = it) } })
+        LoadState(result = withContext(Dispatchers.IO) { stopLoader.fetch(stop, settings.value) { _servedOffline.value = it.offline; _detail.value = LoadState(result = it) } })
     } catch (cancel: CancellationException) { throw cancel }
     catch (e: Exception) { LoadState(error = e.message ?: "Durak bilgisi alınamadı.") }
     fun clearJourney() { journeyJob?.cancel(); _journey.value = LoadState() }
@@ -270,7 +261,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         val path = "/v1/lines/${line.id}/stops?direction=${line.direction}"
         lineStopsJob = viewModelScope.launch {
             _lineStops.value = LoadState(true, withContext(Dispatchers.IO) { repository.cached(s.server, path, s.apiKey) })
-            _lineStops.value = load(path, s)
+            _lineStops.value = load(path, s) { _lineStops.value = it }
         }
     }
     fun extra(path: String) {
@@ -317,7 +308,7 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     suspend fun monitor() {
-        settings.map { Triple(it.server, it.apiKey, Triple(it.mapLines.filter { line -> line.key in it.selected }, it.showVehicles, it.offlineConfig)) }
+        settings.map { Triple(it.server, it.apiKey, Pair(it.mapLines.filter { line -> line.key in it.selected }, it.showVehicles)) }
             .distinctUntilChanged().collectLatest {
                 var consecutiveFailures = 0
                 while (currentCoroutineContext().isActive) {

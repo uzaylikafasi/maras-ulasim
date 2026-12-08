@@ -1,5 +1,9 @@
 package com.uzaylikafasi.marasulasim.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -129,31 +133,42 @@ fun searchPath(query: String): String = HttpUrl.Builder().scheme("https").host("
 interface ResponseCache { fun read(key: String): String?; fun write(key: String, raw: String) }
 
 class TransportRepository(private val api: TransportApi, private val cache: ResponseCache,
-                          private val offline: OfflineProvider? = null, private val config: () -> OfflineConfig = { OfflineConfig(OfflineMode.OFF) }) {
+                          private val offline: OfflineProvider? = null, private val softTimeoutMs: Long = OfflinePolicy.SOFT_TIMEOUT_MS) {
     private fun cacheKey(base: String, key: String, path: String): String {
         val scope = if (key.isEmpty()) "" else java.security.MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray()).joinToString("") { "%02x".format(it) } + "|"
         return "$base|$scope$path"
     }
-    suspend fun fetch(base: String, key: String, path: String, live: Boolean = false): ApiResult {
+    /**
+     * Önce ağ. [onEarly] verilmişse ve ağ [softTimeoutMs] içinde yanıt vermezse, beklerken kayıtlı kopya ya da tahmin
+     * [onEarly] ile hemen verilir; canlı yanıt gelince dönüş değeri odur. Ağ düşerse aynı yedek dönüş değeri olur.
+     */
+    suspend fun fetch(base: String, key: String, path: String, live: Boolean = false, onEarly: ((ApiResult) -> Unit)? = null): ApiResult = coroutineScope {
         val cacheKey = cacheKey(base, key, path)
-        // Düğme kipinde kullanıcı çevrimdışıyı açtıysa ağa sorulmaz (cevap hiçbir yere kaydedilmez).
-        if (OfflinePolicy.serveBeforeNetwork(config())) offlineAnswer(path)?.let { return it }
-        try {
-            val raw = api.get(base, key, path)
+        val network = async { runCatching { api.get(base, key, path) } }
+        var early: ApiResult? = null
+        val quick = if (onEarly == null) null else withTimeoutOrNull(softTimeoutMs) { network.await() }
+        if (onEarly != null && quick == null) early = backup(cacheKey, path, live, null, estimate = true)?.also(onEarly)
+        val outcome = quick ?: network.await()
+        outcome.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+        val raw = outcome.getOrNull()
+        if (raw != null) {
             val decoded = decodeEnvelope(raw)
             if (!live) runCatching { cache.write(cacheKey, raw) }
-            return decoded
-        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-        catch (e: Exception) {
-            if (!live) runCatching { cache.read(cacheKey) }.getOrNull()?.let {
-                runCatching { decodeEnvelope(it, true, e.message) }.getOrNull()?.let { decoded -> return decoded }
-            }
-            // Otomatik kip: ağ ve kayıtlı kopya yok; yalnız bağlantı/servis kesintisinde (anahtar/hız sınırı hatası gizlenmez).
-            val kind = (e as? ApiException)?.kind
-            if (kind != null && OfflinePolicy.serveAfterFailure(config(), kind)) offlineAnswer(path)?.let { return it }
-            throw e
+            return@coroutineScope decoded
         }
+        val e = outcome.exceptionOrNull()!!
+        val kind = (e as? ApiException)?.kind
+        // Kayıtlı kopya her hatada (eskisi gibi); tahmin yalnız bağlantı/servis kesintisinde.
+        val estimate = OfflinePolicy.fallbackOn(kind)
+        backup(cacheKey, path, live, e.message, estimate) ?: early?.takeIf { estimate } ?: throw e
+    }
+    /** Yedek sırası: kayıtlı son yanıt (canlı olmayan uçlarda), sonra çevrimdışı tahmin. */
+    private fun backup(cacheKey: String, path: String, live: Boolean, reason: String?, estimate: Boolean): ApiResult? {
+        if (!live) runCatching { cache.read(cacheKey) }.getOrNull()?.let { raw ->
+            runCatching { decodeEnvelope(raw, true, reason) }.getOrNull()?.let { return it }
+        }
+        return if (estimate) offlineAnswer(path) else null
     }
     /** Çevrimdışı cevap önbelleğe yazılmaz ve öğrenmeye girmez. */
     private fun offlineAnswer(path: String): ApiResult? = runCatching { offline?.answer(path)?.let { decodeEnvelope(it) } }.getOrNull()

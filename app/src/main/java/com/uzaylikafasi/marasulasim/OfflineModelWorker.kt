@@ -2,7 +2,6 @@ package com.uzaylikafasi.marasulasim
 
 import android.content.Context
 import androidx.work.*
-import com.uzaylikafasi.marasulasim.data.OfflineMode
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -11,7 +10,6 @@ class OfflineModelWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val app = applicationContext as TransportApplication
         val settings = app.store.settings.first()
-        if (settings.offlineMode == OfflineMode.OFF) return Result.success()
         runCatching { app.modelUpdater.run(settings.server, settings.apiKey) }
         return Result.success()
     }

@@ -21,9 +21,8 @@ data class Settings(val server: String = DEFAULT_SERVER, val apiKey: String = ""
                     val mapLines: List<Line> = emptyList(), val showVehicles: Boolean = true,
                     val favoritesOnly: Boolean = false, val stopPad: Boolean = false, val lightPad: Boolean = false,
                     val trackOnTap: Boolean = false, val showSourceTime: Boolean = true, val stopRangeMeters: Int = DEFAULT_STOP_RANGE_METERS,
-                    val showAllStops: Boolean = true, val offlineMode: OfflineMode = OfflineMode.BUTTON, val offlineOn: Boolean = false,
+                    val showAllStops: Boolean = true,
                     val themeMode: ThemeMode = ThemeMode.SYSTEM, val darkMap: Boolean = true) {
-    val offlineConfig get() = OfflineConfig(offlineMode, offlineOn)
     val favoriteCodes: Set<String> get() = lines.map { it.code }.toSet()
 }
 
@@ -41,8 +40,6 @@ class LocalStore(private val context: Context) {
     private val showSourceTime = androidx.datastore.preferences.core.booleanPreferencesKey("show_source_time")
     private val stopRangeMeters = androidx.datastore.preferences.core.intPreferencesKey("stop_range_meters")
     private val showAllStops = androidx.datastore.preferences.core.booleanPreferencesKey("show_all_stops")
-    private val offlineMode = stringPreferencesKey("offline_mode")
-    private val offlineOn = androidx.datastore.preferences.core.booleanPreferencesKey("offline_on")
     private val themeMode = stringPreferencesKey("theme_mode")
     private val darkMap = androidx.datastore.preferences.core.booleanPreferencesKey("dark_map")
     val settings = context.preferences.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }.map { p ->
@@ -56,7 +53,7 @@ class LocalStore(private val context: Context) {
             p[showVehicles] ?: true, p[favoritesOnly] ?: false,
             p[stopPad] ?: false, p[lightPad] ?: false, p[trackOnTap] ?: false,
             p[showSourceTime] ?: true, p[stopRangeMeters] ?: DEFAULT_STOP_RANGE_METERS, p[showAllStops] ?: true,
-            OfflineMode.fromKey(p[offlineMode]), p[offlineOn] ?: false, ThemeMode.fromKey(p[themeMode]), p[darkMap] ?: true)
+            ThemeMode.fromKey(p[themeMode]), p[darkMap] ?: true)
     }
     suspend fun toggleLine(line: Line) { context.preferences.edit { p ->
         val values = decodeLines(p[lines]).toMutableList()
@@ -107,8 +104,6 @@ class LocalStore(private val context: Context) {
     suspend fun setTrackOnTap(value: Boolean) { context.preferences.edit { it[trackOnTap] = value } }
     suspend fun setShowSourceTime(value: Boolean) { context.preferences.edit { it[showSourceTime] = value } }
     suspend fun setStopRangeMeters(value: Int) { context.preferences.edit { it[stopRangeMeters] = clampStopRange(value) } }
-    suspend fun setOfflineMode(value: OfflineMode) { context.preferences.edit { it[offlineMode] = value.key } }
-    suspend fun setOfflineOn(value: Boolean) { context.preferences.edit { it[offlineOn] = value } }
     suspend fun setThemeMode(value: ThemeMode) { context.preferences.edit { it[themeMode] = value.key } }
     suspend fun setDarkMap(value: Boolean) { context.preferences.edit { it[darkMap] = value } }
     suspend fun setShowAllStops(value: Boolean) { context.preferences.edit { it[showAllStops] = value } }

@@ -62,9 +62,9 @@ fun TrackingSheet(onDismiss: () -> Unit, onView: (ArrivalAlert) -> Unit, onRemin
                 Text("Takip",style=MaterialTheme.typography.titleMedium)
                 FilledTonalButton(onClick=onAdd) { Text("Otobüs ekle") }
             }
-            if(items.isEmpty()) Text("Takip edilen otobüs yok. Otobüs ekle ile durak ve otobüs seçebilirsin.")
+            if(items.isEmpty()) Text("Takip ettiğin otobüs yok.")
             items.forEach { item ->
-                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Panel(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("${item.arrival.code} · ${item.arrival.plate}")
                     Text("${item.stop.name} · ${item.minutes} dk kala")
                     Text(item.status + if(item.notified) " · Uyarı gönderildi" else "")

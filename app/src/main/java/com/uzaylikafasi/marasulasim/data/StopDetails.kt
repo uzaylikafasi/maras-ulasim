@@ -14,7 +14,8 @@ class StopDetails(private val repository: TransportRepository, private val enric
     private val terminals = java.util.concurrent.ConcurrentHashMap<Triple<String, String, Long>, List<Terminal>>()
     suspend fun fetch(stop: Stop, settings: Settings, onSource: (ApiResult) -> Unit = {}): ApiResult {
         suspend fun get(path: String, live: Boolean = false) = repository.fetch(settings.server, settings.apiKey, path, live)
-        val result = get("/v1/stops/${stop.id}", true)
+        // Ağ yavaşsa tahmin önce onSource ile gelir; canlı yanıt gelince yeniden onSource.
+        val result = repository.fetch(settings.server, settings.apiKey, "/v1/stops/${stop.id}", true, onEarly = onSource)
         onSource(result)
         val enriched = JSONObject(result.objectData.toString())
         val buses = enriched.requiredArray("buses")

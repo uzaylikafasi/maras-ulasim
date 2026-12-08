@@ -35,35 +35,11 @@ class OfflineModeTest {
     private fun provider(now: ZonedDateTime = wed1005) = OfflineProvider({ model() }, { now })
 
     // ---- karar mantığı
-    @Test fun `policy serves before network only in button mode when switched on`() {
-        assertTrue(OfflinePolicy.serveBeforeNetwork(OfflineConfig(OfflineMode.BUTTON, true)))
-        assertFalse(OfflinePolicy.serveBeforeNetwork(OfflineConfig(OfflineMode.BUTTON, false)))
-        assertFalse(OfflinePolicy.serveBeforeNetwork(OfflineConfig(OfflineMode.AUTO, true)))
-        assertFalse(OfflinePolicy.serveBeforeNetwork(OfflineConfig(OfflineMode.OFF, true)))
-    }
-    @Test fun `policy serves after failure only in auto mode and never for auth or rate limit`() {
-        for (kind in FailureKind.entries) {
-            assertEquals(kind.offlineEligible, OfflinePolicy.serveAfterFailure(OfflineConfig(OfflineMode.AUTO), kind))
-            assertFalse(OfflinePolicy.serveAfterFailure(OfflineConfig(OfflineMode.BUTTON, true), kind))
-            assertFalse(OfflinePolicy.serveAfterFailure(OfflineConfig(OfflineMode.OFF), kind))
-        }
+    @Test fun `estimate never hides auth or rate limit errors`() {
+        for (kind in FailureKind.entries) assertEquals(kind.offlineEligible, OfflinePolicy.fallbackOn(kind))
+        assertFalse(OfflinePolicy.fallbackOn(null))
         assertFalse(FailureKind.AUTH.offlineEligible); assertFalse(FailureKind.RATE_LIMIT.offlineEligible)
         assertTrue(FailureKind.NETWORK.offlineEligible)
-    }
-    @Test fun `button state matrix`() {
-        val off = OfflinePolicy.button(OfflineConfig(OfflineMode.OFF, true), connectionBad = true, autoServing = true)
-        assertFalse(off.visible); assertFalse(off.enlarged)
-        // Düğme kipi: kötü bağlantı + kapalı => büyük; açıkken büyümez; bağlantı iyiyken normal
-        assertTrue(OfflinePolicy.button(OfflineConfig(OfflineMode.BUTTON, false), true).enlarged)
-        assertFalse(OfflinePolicy.button(OfflineConfig(OfflineMode.BUTTON, true), true).enlarged)
-        assertFalse(OfflinePolicy.button(OfflineConfig(OfflineMode.BUTTON, false), false).enlarged)
-        assertTrue(OfflinePolicy.button(OfflineConfig(OfflineMode.BUTTON, true), false).on)
-        // Otomatik kip: yalnız gösterge, büyümez
-        val auto = OfflinePolicy.button(OfflineConfig(OfflineMode.AUTO), connectionBad = true, autoServing = true)
-        assertTrue(auto.visible); assertTrue(auto.on); assertFalse(auto.enlarged)
-        assertFalse(OfflinePolicy.button(OfflineConfig(OfflineMode.AUTO), false, false).on)
-        assertEquals(OfflineMode.BUTTON, OfflineMode.fromKey(null)); assertEquals(OfflineMode.AUTO, OfflineMode.fromKey("auto"))
-        assertFalse(OfflinePolicy.enabled(OfflineConfig(OfflineMode.OFF)))
     }
 
     // ---- model ve tahmin
@@ -229,10 +205,10 @@ class OfflineModeTest {
         override fun read(key: String) = values[key]
         override fun write(key: String, raw: String) { values[key] = raw }
     }
-    private fun repo(config: OfflineConfig, cache: MemCache = MemCache()) = TransportRepository(TransportApi(), cache, provider(), { config }) to cache
+    private fun repo(cache: MemCache = MemCache(), soft: Long = 3_000) = TransportRepository(TransportApi(), cache, provider(), soft) to cache
 
-    @Test fun `auto mode answers offline on connection failure but not on auth or rate limit`() = runTest {
-        val (repo, cache) = repo(OfflineConfig(OfflineMode.AUTO))
+    @Test fun `connection failure answers with estimate but auth and rate limit stay errors`() = runTest {
+        val (repo, cache) = repo()
         MockWebServer().use { server ->
             server.start()
             val base = server.url("/").toString().trimEnd('/')
@@ -244,41 +220,47 @@ class OfflineModeTest {
             assertEquals(FailureKind.AUTH, (runCatching { repo.fetch(base, "", "/v1/stops/11", true) }.exceptionOrNull() as ApiException).kind)
             server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":"UPSTREAM_RATE_LIMITED"}}"""))
             assertTrue(runCatching { repo.fetch(base, "", "/v1/stops/11", true) }.isFailure)
-            // Gerçek kesinti: 504 ve bağlantı kopması çevrimdışı cevap verir
+            // Gerçek kesinti: 504 ve bağlantı kopması tahmin verir
             server.enqueue(MockResponse().setResponseCode(504))
             assertTrue(repo.fetch(base, "", "/v1/stops/11", true).offline)
             server.shutdown()
             assertTrue(repo.fetch(base, "", "/v1/stops/11", true).offline)
-            assertTrue(cache.values.isEmpty()) // çevrimdışı cevap önbelleğe yazılmaz
+            assertTrue(cache.values.isEmpty()) // tahmin önbelleğe yazılmaz
         }
     }
-    @Test fun `button mode serves offline without touching the network only when switched on`() = runTest {
+    @Test fun `slow server shows estimate first then the live answer replaces it`() = kotlinx.coroutines.runBlocking {
+        val (repo, cache) = repo(soft = 200)
         MockWebServer().use { server ->
             server.start(); val base = server.url("/").toString().trimEnd('/')
-            val (on, cacheOn) = repo(OfflineConfig(OfflineMode.BUTTON, true))
-            assertTrue(on.fetch(base, "", "/v1/stops/11", true).offline)
-            assertEquals(0, server.requestCount); assertTrue(cacheOn.values.isEmpty())
-            val (off, _) = repo(OfflineConfig(OfflineMode.BUTTON, false))
+            server.enqueue(MockResponse().setBodyDelay(900, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .setBody("""{"data":{"buses":[]},"meta":{"fetched_at":"2026-11-11T07:05:00+00:00","cached":false}}"""))
+            val early = mutableListOf<ApiResult>()
+            val result = repo.fetch(base, "", "/v1/stops/11", true) { early += it }
+            assertEquals(1, early.size); assertTrue(early.single().offline)
+            assertFalse(result.offline)
+            assertTrue(cache.values.isEmpty()) // canlı uç önbelleğe yazılmaz
+        }
+    }
+    @Test fun `fast server never shows the estimate`() = kotlinx.coroutines.runBlocking {
+        val (repo, _) = repo(soft = 2_000)
+        MockWebServer().use { server ->
+            server.start(); val base = server.url("/").toString().trimEnd('/')
+            server.enqueue(MockResponse().setBody("""{"data":{"buses":[]},"meta":{"fetched_at":"2026-11-11T07:05:00+00:00","cached":false}}"""))
+            val early = mutableListOf<ApiResult>()
+            assertFalse(repo.fetch(base, "", "/v1/stops/11", true) { early += it }.offline)
+            assertTrue(early.isEmpty())
+        }
+    }
+    @Test fun `saved copy comes before the estimate on static paths`() = runTest {
+        val cache = MemCache()
+        val (repo, _) = repo(cache)
+        MockWebServer().use { server ->
+            server.start(); val base = server.url("/").toString().trimEnd('/')
+            server.enqueue(MockResponse().setBody("""{"data":{"lineStops":[]},"meta":{"fetched_at":"2026-11-11T07:05:00+00:00","cached":false}}"""))
+            assertFalse(repo.fetch(base, "", "/v1/lines/500/stops?direction=1").offline)
             server.enqueue(MockResponse().setResponseCode(504))
-            assertTrue(runCatching { off.fetch(base, "", "/v1/stops/11", true) }.isFailure) // düğme kapalıyken hata gizlenmez
-            assertEquals(1, server.requestCount)
-        }
-    }
-    @Test fun `off mode behaves like before`() = runTest {
-        MockWebServer().use { server ->
-            server.start(); val base = server.url("/").toString().trimEnd('/')
-            val (r, _) = repo(OfflineConfig(OfflineMode.OFF, true))
-            server.enqueue(MockResponse().setResponseCode(504))
-            assertTrue(runCatching { r.fetch(base, "", "/v1/stops/11", true) }.isFailure)
-        }
-    }
-    @Test fun `unsupported path in button mode still goes to the network`() = runTest {
-        MockWebServer().use { server ->
-            server.start(); val base = server.url("/").toString().trimEnd('/')
-            server.enqueue(MockResponse().setBody("""{"data":{"Data":[]},"meta":{"fetched_at":"2026-11-13T02:00:00+00:00","cached":false}}"""))
-            val (r, _) = repo(OfflineConfig(OfflineMode.BUTTON, true))
-            val res = r.fetch(base, "", "/v1/announcements")
-            assertFalse(res.offline); assertEquals(1, server.requestCount)
+            val again = repo.fetch(base, "", "/v1/lines/500/stops?direction=1")
+            assertTrue(again.stale); assertFalse(again.offline)
         }
     }
 
