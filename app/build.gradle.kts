@@ -20,8 +20,8 @@ android {
         applicationId = "com.uzaylikafasi.marasulasim"
         minSdk = if (eski) 23 else 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.2.1"
+        versionCode = 15
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

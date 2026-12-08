@@ -6,19 +6,19 @@
 
 <p align="center">
   Kahramanmaraş otobüslerini haritada canlı izle, durağa yaklaşan otobüsleri gör.<br>
-  İnternet zayıfken çevrimdışı tahminle devam et.
+  Durağı ana ekrana ya da bildirime sabitle; internet zayıfken tahminle devam et.
 </p>
 
 <p align="center">
   <a href="https://github.com/uzaylikafasi/maras-ulasim/releases/latest">
-    <img src="https://img.shields.io/badge/APK_indir-son_s%C3%BCr%C3%BCm-2563EB?style=for-the-badge" alt="Son sürümün APK dosyasını indir">
+    <img src="https://img.shields.io/badge/APK_indir-son_s%C3%BCr%C3%BCm-0E6A7A?style=for-the-badge" alt="Son sürümün APK dosyasını indir">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/uzaylikafasi/maras-ulasim?color=2563EB&label=s%C3%BCr%C3%BCm" alt="Son sürüm">
-  <img src="https://img.shields.io/badge/Android-6.0%2B-2563EB" alt="Android 6.0 ve üzeri">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-2563EB" alt="MIT lisansı"></a>
+  <img src="https://img.shields.io/github/v/release/uzaylikafasi/maras-ulasim?color=0E6A7A&label=s%C3%BCr%C3%BCm" alt="Son sürüm">
+  <img src="https://img.shields.io/badge/Android-6.0%2B-0E6A7A" alt="Android 6.0 ve üzeri">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-0E6A7A" alt="MIT lisansı"></a>
 </p>
 
 > [!IMPORTANT]
@@ -60,16 +60,19 @@ Kahramanmaraş'ta otobüs saatini öğrenmek için kullanılan mevcut uygulama b
 - **Canlı harita:** En çok 4 hattı gidiş ve dönüş yönleriyle aynı anda izle.
 - **Durak bilgisi:** Durağa dokun, en yakın 3 otobüsü gör; kalabalık duraklarda gerisi "Tümünü göster" ile açılır. Uğrayan hatlar katlanır.
 - **Yakındaki duraklar:** Konumuna yakın durakları ve geçen hatları bul.
-- **Favoriler:** Hat, durak ve plaka kaydet; ana ekrana widget ekle.
+- **Widget'lar:** Durak (boyuna göre 1, 3 ya da 6 otobüs), Sıradaki otobüs ve Favori duraklar. Durak kartındaki "Ana ekrana ekle" ile tek dokunuşta.
+- **Bildirime sabitle:** Durağın sonraki 4 otobüsü bildirimde ve kilit ekranında; en çok 90 dakika, kaydırınca kapanır.
+- **Favoriler:** Hat, durak ve plaka kaydet.
 - **Bildirim ve takip:** Otobüs belirli dakikaya gelince uyarı al; okul ve iş hatırlatmaları kur.
-- **Çevrimdışı mod:** Bağlantı kötüyken süreler tarifeden ve geçmiş ölçümlerden tahmin edilir. Tahmin kartı bunu açıkça belirtir.
-- **Koyu tema:** Sistem, açık veya koyu; harita da koyulaşabilir.
+- **Bağlantı yokken:** Canlı veri 3 saniyede gelmezse son kayıt ya da tarifeden tahmin gösterilir, canlı veri gelince yerine geçer. Tahmin mor renkte ve "tahmin" etiketiyle görünür.
+- **Gündüz ve gece:** Açık gri gündüz, lacivert gece haritası. Hat renkleri her iki haritada da okunacak kontrastta.
 - **Güncelleme:** Yeni sürümleri günde bir kontrol eder.
 
 <details>
 <summary>Daha fazla ayrıntı</summary>
 
-- **Çevrimdışı mod:** Model küçük bir dosyadır ve günde bir kez kendiliğinden güncellenir. Ayarlar > Çevrimdışı mod: Düğme (varsayılan), Otomatik, Kapalı. Tahmin otobüsün gerçek konumu değildir.
+- **Tahmin:** Ayar gerektirmez. Model küçük bir dosyadır, günde bir kez kendiliğinden güncellenir. Tahmin otobüsün gerçek konumu değildir; anahtar ya da hız sınırı hataları tahminle gizlenmez.
+- **Widget yenileme:** Android arka planda en sık 15 dakikada bir izin verir. Widget verinin saatini yazar, 10 dakikadan eskiyse "veri eski" der; Yenile düğmesi hemen günceller. Durak bildirime sabitliyken aynı durağın widget'ı da 30 saniyede bir güncellenir.
 - **Koyu tema:** Ayarlar > Tema. “Koyu temada koyu harita” kapatılırsa harita açık kalır.
 - **Daha hafif harita:** Duraklar yalnız yakından görünür; şehir ölçeğinde gizlenir. Konum yaklaşık 30 saniyede bir sorgulanır.
 - **Bildirimler:** Bildirimler > Otobüs ekle ile durak ve otobüs seç. Arka planda en çok iki saat takip edilir. Süresi bilinmeyen otobüs için uyarı verilmez.
@@ -98,15 +101,15 @@ Sabah okula giden H/1 otobüsünü takip etmek için:
 
 1. **Ara** sekmesine `H/1` yaz ve hattı seç. Güzergâh ve şu an yoldaki otobüsler haritada belirir.
 2. Bineceğin durağa dokun. Durağa yaklaşan otobüsler ve kalan süreleri listelenir.
-3. Haritanın üstündeki hat numarasına basılı tutarak hattı favorilere ekle. Favoriler ana ekran widget'ında da görünür.
+3. Durak kartında **Ana ekrana ekle**'ye dokun: durağın widget'ı ana ekrana gelir. Evden çıkarken **Bildirime sabitle** ile otobüsleri kilit ekranından izle.
 4. Evden çıkmadan önce **Bildirimler > Otobüs ekle** ile durağı ve otobüsü seç, kaç dakika kala uyarılmak istediğini belirle. Otobüs o süreye gelince bildirim gelir.
-5. Bağlantı koparsa durak kartı çevrimdışı tahmine geçer ve bunu açıkça yazar.
+5. Bağlantı koparsa durak kartı tahmine geçer; süreler mor renkte ve "tahmin" etiketiyle görünür.
 
 ## Nasıl çalışır?
 
 Uygulama veriyi doğrudan belediye sistemine değil, aradaki [Maraş Ulaşım API](https://mithrixa.com/ulasim-api/docs)'sine sorar ([kaynak kodu](https://github.com/uzaylikafasi/kahramankart-ulasim-api)). Bu API, Kahramankart ulaşım servisindeki hat, durak, canlı araç ve sefer saati verilerini tek, düzenli bir biçime çevirir. Uygulama haritayı MapLibre ile OpenFreeMap karolarından çizer, canlı otobüsleri yaklaşık 15 saniyede bir yeniler (bağlantı kötüyse aralık uzar).
 
-İnternet zayıfken devreye çevrimdışı model girer: sefer saatleri ve geçmiş ölçümlerden üretilen küçük bir dosya (yaklaşık 400 KB). Uygulamanın içinde bir kopyası gelir, günde bir kez arka planda güncellenir. Ayrıntılar: [model şeması](docs/offline-model-sema.md), [varış süresi ölçümleri](docs/eta-arastirma.md).
+Canlı yanıt 3 saniyede gelmezse ya da internet yoksa önce son kayıtlı yanıt, o da yoksa çevrimdışı model kullanılır: sefer saatleri ve geçmiş ölçümlerden üretilen küçük bir dosya (yaklaşık 400 KB). Uygulamanın içinde bir kopyası gelir, günde bir kez arka planda güncellenir. Ayrıntılar: [model şeması](docs/offline-model-sema.md), [varış süresi ölçümleri](docs/eta-arastirma.md).
 
 ```mermaid
 flowchart LR
@@ -125,6 +128,7 @@ flowchart LR
 | Harita | MapLibre Native, OpenFreeMap, OpenStreetMap | Açık kaynak ve ücretsiz; anahtar ya da kota derdi yok. Harita kodu küçük bir katmanda tutuldu, kütüphane değişirse uygulamanın geri kalanı etkilenmesin diye. |
 | Ağ | OkHttp | Kısa zaman aşımlarıyla zayıf bağlantıda ekranın donmasını önlemek için; büyük model dosyası ayrı, uzun süreli istemciyle iner. |
 | Yerel veri | DataStore | Favoriler, ayarlar ve hatırlatmalar küçük veriler; veritabanı gerektirmiyor. |
+| Widget | Jetpack Glance | Widget'ı Compose benzeri kodla, gündüz/gece renkleri ve boyuta göre düzenle yazmak için. |
 | Arka plan | WorkManager | Çevrimdışı modeli ve güncellemeleri pili yormadan, Android'in uygun gördüğü zamanda indirmek için. |
 | Derleme | Gradle (Kotlin DSL) | Android'in standart derleme aracı. ARM64 Linux'ta (Raspberry Pi) da derlenebiliyor. |
 
@@ -133,11 +137,13 @@ flowchart LR
 
 ```text
 app/src/main/java/com/uzaylikafasi/marasulasim/
-  data/      API istemcisi, modeller, çevrimdışı model, yerel kayıt
-  ui/        Compose ekranları, harita, görünüm modeli
+  data/      API istemcisi, modeller, çevrimdışı model, yerel kayıt, ortak varış önbelleği
+  ui/        Compose ekranları, tema, harita, görünüm modeli
+  widget/    Glance widget'ları, durak seçimi, yenileme
   *.kt       bildirimler, hatırlatmalar, widget, güncelleme denetimi
 app/src/test/  birim testleri
 docs/          ölçüm notları, model şeması, ekran görüntüleri
+tools/         harita stili üretici (harita_stili.py)
 surumler/      Raspberry Pi'de derlenmiş APK'lar
 ```
 

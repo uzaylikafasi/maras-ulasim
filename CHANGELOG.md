@@ -1,0 +1,29 @@
+# Değişiklik günlüğü
+
+Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler [SemVer](https://semver.org/lang/tr/).
+
+## [Yayınlanmadı]
+
+## [2.0.0] - 2026-12-08
+
+### Eklendi
+- Widget'lar: Durak (boyuna göre 1, 3 ya da 6 otobüs), Sıradaki otobüs ve Favori duraklar. Durak seçme ekranı, sonradan durağı değiştirme, Yenile düğmesi, verinin saati ve canlı/tahmin/eski durumu.
+- Durak kartında "Ana ekrana ekle" ve "Bildirime sabitle". Sabit bildirim sonraki 4 otobüsü gösterir, en çok 90 dakika sürer, kaydırınca kapanır.
+- Varış kartında büyük dakika ve canlı/tahmin işareti.
+
+### Değişti
+- Yeni görünüm: petrol rengi vurgu, Inter yazı tipi, yüzen alt menü, sade kartlar. Turuncu ve amber renkler kalktı.
+- Harita: siyah gece haritası yerine lacivert, gündüz haritası açık gri. Stil uygulamayla geliyor, harita daha hızlı açılıyor.
+- Hat renkleri iki tema için ayrı; her renk kendi haritasında okunacak kontrastta.
+- Çevrimdışı mod seçimi (Düğme/Otomatik/Kapalı) kalktı. Canlı veri 3 saniyede gelmezse son kayıt ya da tahmin gösterilir, canlı veri gelince yerine geçer.
+- Durak listesi açılışta bir kez, arka planda okunuyor.
+- Gereksiz açıklama yazıları kısaltıldı.
+
+### Düzeltildi
+- Uygulama açılırken "Harita yükleniyor" yazısının sekme değiştirene kadar kalması.
+- Otobüs takibinin telefonu 2 saat uyanık tutması.
+- Takip bildirimi kaydırılınca 30 saniye sonra geri gelmesi.
+
+## [1.2.1] - 2026-11-14
+
+Önceki sürümlerin notları [GitHub sürümlerinde](https://github.com/uzaylikafasi/maras-ulasim/releases).
