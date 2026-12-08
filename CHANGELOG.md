@@ -21,6 +21,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 - Deneysel "durak payı", "kırmızı ışık payı" ve "kaynak süresi" ayarları; yerlerini ölçülmüş düzeltme aldı.
 
 ### Düzeltildi
+- Android 6'da uygulama içi güncelleme indirilen dosyayı kuramıyordu; artık kurulum ekranı açılıyor.
 - Ayarlarda tema açıklamaları 2.0'daki renklerle uyuşmuyordu.
 - Harita durak menzilinde 1,5 km seçeneği "1 km" yazıyordu.
 

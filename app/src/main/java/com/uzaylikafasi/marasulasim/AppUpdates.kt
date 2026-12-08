@@ -152,7 +152,12 @@ class AppUpdates(private val context: Context) {
     fun install(file: File) {
         require(file.canonicalFile.parentFile==File(context.cacheDir,"updates").canonicalFile && file.name=="update.apk")
         check(file.isFile && file.length()>0) { "İndirilen APK bulunamadı. Yeniden indir." }
-        val uri = FileProvider.getUriForFile(context,"${context.packageName}.files",file)
+        // Android 6'nın paket yükleyicisi content:// adresini kabul etmez, yalnız file:// okur.
+        // O sürümde dosyayı ve klasörünü dışarıdan okunur yapıp doğrudan yolunu veririz (Android 7+ bunu yasaklar).
+        val uri = if(Build.VERSION.SDK_INT<24) {
+            file.parentFile?.setExecutable(true,false); file.setReadable(true,false)
+            android.net.Uri.fromFile(file)
+        } else FileProvider.getUriForFile(context,"${context.packageName}.files",file)
         context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
