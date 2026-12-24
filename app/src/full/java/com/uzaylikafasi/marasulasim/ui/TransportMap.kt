@@ -37,6 +37,7 @@ private const val MAP_BG_DARK = "#0F1724"
 private const val ARROW = "yon-oku"
 private const val FOCUS_SOURCE = "focus-source"
 private const val FOCUS_LAYER = "focus"
+private const val OUTSIDE = "il-disi"
 private const val ALL_STOPS = "all-stops"
 private const val ALL_STOPS_ICON = "all-stops-simge"
 // Duraklar kırmızı ve iri (Samet/Ömer: donuk mavi küçük nokta fark edilmiyordu); yakında içinde otobüs simgesi.
@@ -124,7 +125,7 @@ private fun arrowBitmap(): android.graphics.Bitmap {
 @Composable
 fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Set<String>, showVehicles: Boolean, locate: Pair<Long, Coordinate>?, modifier: Modifier = Modifier,
                  stopRangeMeters: Int = DEFAULT_STOP_RANGE_METERS, showAllStops: Boolean = true, dark: Boolean = false, appDark: Boolean = false,
-                 follow: Pair<Coordinate, Stop>? = null, onStopClick: (Stop) -> Unit, onVehicleClick: (Line, Vehicle) -> Unit, onPlaceClick: (String, Coordinate) -> Unit, onError: (String?) -> Unit) {
+                 follow: Pair<Coordinate, Stop>? = null, offline: Boolean = false, onStopClick: (Stop) -> Unit, onVehicleClick: (Line, Vehicle) -> Unit, onPlaceClick: (String, Coordinate) -> Unit, onError: (String?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(snapshots)
@@ -181,6 +182,7 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
     holder.showAllStops = showAllStops
     holder.stopRangeMeters = stopRangeMeters.toDouble()
     holder.appDark = appDark
+    holder.offline = offline
     Box(modifier) {
         // factory yalnız ilk kurulumda çalışır; tema/ayar yüklenip holder yeniden kurulunca eski (yok edilmiş) MapView
         // ekranda kalıyor, yenisi pencereye hiç bağlanmıyordu ("Harita yükleniyor…" takılması). key ile görünüm de yenilenir.
@@ -218,6 +220,10 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
     // "Tümü" seçiliyken menzil hesaba katılmaz: tek şehrin tüm durakları (küçük yerel katalog) birden gösterilir.
     var showAllStops: Boolean = true
         set(value) { if (field != value) { field = value; map?.style?.let(::updateNearbyStops) } }
+    /** İnternet yok: harita Kahramanmaraş kutusuyla sınırlanır. Yalnız değer değişince uygulanır. */
+    var offline: Boolean = false
+        set(value) { if (field != value) { field = value; applyArea() } }
+    private var areaLimited = false
     private var knownStops = emptyMap<Long, Stop>()
     private var locationOn = false
     private var rendered = emptySet<String>()
@@ -241,17 +247,21 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             if (!com.uzaylikafasi.marasulasim.BuildConfig.PUSULA_GIZLI) m.uiSettings.isCompassEnabled = true
             // MapLibre logosu zorunlu değil, kaldırıldı. OpenStreetMap/OpenMapTiles künyesi (i) düğmesinde kalır.
             m.uiSettings.isLogoEnabled = false
-            m.setStyle(Style.Builder().fromUri(if (dark) MAP_STYLE_DARK else MAP_STYLE)) { style ->
+            val asset = if (dark) MAP_STYLE_DARK else MAP_STYLE
+            val saved = com.uzaylikafasi.marasulasim.OfflineMap.style(context, asset.removePrefix("asset://"))
+            m.setStyle(if (saved != null) Style.Builder().fromJson(saved) else Style.Builder().fromUri(asset)) { style ->
                 // Yön oku tek renkli (SDF) çizilir; her hat kendi rengiyle boyar
                 style.addImage(ARROW, arrowBitmap(), true)
                 style.addImage(BUS_HEADING, busBitmap(true), true)
                 style.addImage(BUS_DOT, busBitmap(false), true)
                 style.addImage(CHEVRON, chevronBitmap(), true)
                 greenAreas(style)
+                if (com.uzaylikafasi.marasulasim.BuildConfig.CEVRIMDISI_MARAS) maskOutside(style) // altlık ve yazılarının üstüne, sonradan eklenen her şeyin altına
                 addAllStops(style)
                 m.addOnCameraIdleListener { m.style?.let(::updateNearbyStops) }
                 addPlaces(style)
                 showLocation(style)
+                applyArea()
                 error(null); ready?.invoke(); pendingFocus?.let(::focus)
             }
             m.addOnMapClickListener { point ->
@@ -416,6 +426,32 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
                 .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(stop.longitude, stop.latitude)))))
         }
         return JSONObject().put("type", "FeatureCollection").put("features", features).toString()
+    }
+
+    /** Kahramanmaraş dışını düz zemin rengiyle örten katman; gizli eklenir, [applyArea] yalnız internet yokken gösterir. */
+    private fun maskOutside(style: Style) {
+        if (style.getSource(OUTSIDE) != null) return
+        style.addSource(GeoJsonSource(OUTSIDE, ServiceArea.outsideMask()))
+        style.addLayer(FillLayer(OUTSIDE, OUTSIDE).withProperties(fillColor(if (dark) MAP_BG_DARK else MAP_BG), visibility(Property.NONE)))
+    }
+
+    /** Kapak ve kamera sınırı internetle birlikte açılıp kapanır. Stil ve karolar değişmez; kamera olayından çağrılmaz, döngü olmaz. */
+    private fun applyArea() {
+        val m = map ?: return
+        val mask = m.style?.getLayer(OUTSIDE) ?: return // stil hazır olunca yeniden çağrılır
+        if (areaLimited == offline) return
+        areaLimited = offline
+        mask.setProperties(visibility(if (offline) Property.VISIBLE else Property.NONE))
+        if (offline) {
+            MarasRegion.cameraWhenOffline(m.cameraPosition.target?.let { Coordinate(it.latitude, it.longitude) })
+                ?.let { m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 11.5)) }
+            m.setMinZoomPreference(ServiceArea.MIN_ZOOM)
+            m.setLatLngBoundsForCameraTarget(LatLngBounds.from(ServiceArea.MAX_LATITUDE, ServiceArea.MAX_LONGITUDE,
+                ServiceArea.MIN_LATITUDE, ServiceArea.MIN_LONGITUDE))
+        } else {
+            m.setLatLngBoundsForCameraTarget(null)
+            m.setMinZoomPreference(org.maplibre.android.constants.MapLibreConstants.MINIMUM_ZOOM.toDouble())
+        }
     }
 
     /** Parklar, bahçeler ve ormanlık alanlar yeşil görünür (Positron bunları neredeyse gri çiziyor); koyu stilde koyu yeşil. */

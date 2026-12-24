@@ -99,6 +99,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         val tracked by vm.tracked.collectAsStateWithLifecycle()
         val neighbourhoods by vm.neighbourhoods.collectAsStateWithLifecycle()
         val estimating by vm.estimating.collectAsStateWithLifecycle()
+        val mapOffline by vm.mapOffline.collectAsStateWithLifecycle()
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var query by rememberSaveable { mutableStateOf("") }
@@ -160,7 +161,12 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         onVehicle = { line, vehicle -> openedVehicle = line to vehicle }, onShowVehicles = vm::showVehicles,
                         estimating = estimating, onEstimate = vm::explainEstimate, onMapFailed = vm::mapLoadFailed,
                         onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() },
-                        onLocate = onLocate,
+                        // İnternet yokken harita şehirle sınırlı; şehir dışındaki konum kamerayı oraya çekemez
+                        onLocate = { show -> onLocate { lat, lng ->
+                            if (!mapOffline || ServiceArea.contains(Coordinate(lat, lng))) show(lat, lng)
+                            else vm.notify("İnternet yokken harita Kahramanmaraş'la sınırlı; konumun dışarıda.")
+                        } },
+                        offline = mapOffline,
                         onPlace = { name, at -> nearbyTitle = name; sheet = "nearby"; vm.nearby(at.latitude, at.longitude) })
                     1 -> SearchScreen(query, onQuery = { query = it; vm.search(it) }, search, settings, neighbourhoods, vm::favorite, vm::favorite,
                         { stop ->
@@ -394,7 +400,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                       onSearch: () -> Unit, onLine: (Line) -> Unit, onSelect: (Line) -> Unit, onRemove: (Line) -> Unit,
                       onVehicle: (Line, Vehicle) -> Unit, onShowVehicles: (Boolean) -> Unit,
                       onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, onPlace: (String, Coordinate) -> Unit,
-                      estimating: Boolean = false, onEstimate: () -> Unit = {}, onMapFailed: () -> Unit = {}) {
+                      estimating: Boolean = false, onEstimate: () -> Unit = {}, onMapFailed: () -> Unit = {}, offline: Boolean = false) {
     var locate by remember { mutableStateOf<Pair<Long, Coordinate>?>(null) }
     var mapError by remember { mutableStateOf<String?>(null) }
     var mapAttempt by remember { mutableIntStateOf(0) }
@@ -408,7 +414,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
         key(mapAttempt) {
             TransportMap(snapshots, focus, settings.plates, tracked != null || settings.showVehicles, locate, Modifier.fillMaxSize(),
                 stopRangeMeters = settings.stopRangeMeters, showAllStops = settings.showAllStops, dark = LocalDark.current && settings.darkMap, appDark = LocalDark.current,
-                follow = tracked?.let { t -> trackedBus?.let { it.coordinate to t.stop } }, onStopClick = onStop, onVehicleClick = onVehicle,
+                follow = tracked?.let { t -> trackedBus?.let { it.coordinate to t.stop } }, offline = offline, onStopClick = onStop, onVehicleClick = onVehicle,
                 onPlaceClick = onPlace, onError = { mapError = it; if (it != null) onMapFailed() })
         }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1209,6 +1215,7 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
                 SettingSwitch(Icons.Outlined.DirectionsBus, "Otobüsleri göster", "Haritadaki hatların otobüsleri canlı görünür", settings.showVehicles, vm::showVehicles)
                 SettingSwitch(Icons.Outlined.MyLocation, "Dokununca izle", "Duraktaki otobüse dokununca ayrıntı yerine harita açılır ve yalnız o otobüs görünür", settings.trackOnTap, vm::trackOnTap)
                 StopRangeSetting(settings.stopRangeMeters, settings.showAllStops, vm::stopRangeMeters, vm::showAllStops)
+                if (OfflineMap.available) OfflineMapRow()
             }
             SettingsGroup("Durak") {
                 SettingSwitch(Icons.Outlined.StarOutline, "Sadece favori hatlar", "Durakta yalnız favori hatlarının otobüsleri listelenir", settings.favoritesOnly, vm::favoritesOnly)
@@ -1252,6 +1259,25 @@ private fun SettingSwitch(icon: ImageVector, title: String, subtitle: String, ch
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null)
+    }
+}
+/** Çevrimdışı Maraş haritası: durum, boyut ve tek düğme. İndirmeyi kullanıcı başlatır (karo sunucusunun koşulu, bkz. MarasRegion). */
+@Composable
+private fun OfflineMapRow() {
+    val context = LocalContext.current
+    val state by OfflineMap.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { OfflineMap.load(context) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Map, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Çevrimdışı Maraş haritası", style = MaterialTheme.typography.titleSmall)
+            Text(regionLine(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when (state.phase) {
+            RegionPhase.NONE, RegionPhase.FAILED -> OutlinedButton(onClick = { OfflineMap.download(context) }) { Text("İndir") }
+            RegionPhase.READY -> OutlinedButton(onClick = { OfflineMap.delete(context) }) { Text("Sil") }
+            else -> OutlinedButton(onClick = { OfflineMap.delete(context) }) { Text("Vazgeç") }
+        }
     }
 }
 private val STOP_RANGE_PRESETS = listOf(300, 750, 1500, 3000)

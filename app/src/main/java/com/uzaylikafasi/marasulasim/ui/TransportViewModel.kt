@@ -59,6 +59,9 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     private val _servedOffline = MutableStateFlow(false)
     /** Cihazın ağ durumu zayıf mı (bağlantı yok / doğrulanmamış / düşük bant genişliği); istek yapılmasa da düğmeyi büyütür. */
     private val _networkWeak = MutableStateFlow(false)
+    /** Doğrulanmış internet yok: bağlantı hiç yok ya da telefon "bağlı" diyor ama Android internete çıkamadığını biliyor. */
+    private val noInternet = MutableStateFlow(false)
+    val mapOffline: StateFlow<Boolean> by lazy { mapOffline(noInternet).stateIn(viewModelScope, SharingStarted.Eagerly, BuildConfig.CEVRIMDISI_MARAS && noInternet.value) }
     private val connectivity = runCatching { app.getSystemService(android.net.ConnectivityManager::class.java) }.getOrNull()
     /** Bağlantı geri gelince artar: bekleyen yenilemeler beklemeden hemen çalışır. */
     private val reconnected = MutableStateFlow(0)
@@ -68,11 +71,18 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     }
     private fun evaluate(c: android.net.NetworkCapabilities?) {
         val wasWeak = _networkWeak.value
+        // Android 6'da bütün ağlar dinlenir: haber veren ağ kullanılan ağ olmayabilir, kullanılana bakılır
+        noInternet.value = if (android.os.Build.VERSION.SDK_INT < 24) !app.online() else c == null || !c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+            !c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         _networkWeak.value = ConnectionQuality.weakLink(c != null, c?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, c?.linkDownstreamBandwidthKbps ?: 0)
         if (wasWeak && !_networkWeak.value) { quality.reset(); _connectionBad.value = false; reconnected.value++ }
     }
     private val netCallback = object : android.net.ConnectivityManager.NetworkCallback() {
-        override fun onLost(network: android.net.Network) { _networkWeak.value = true }
+        override fun onLost(network: android.net.Network) {
+            _networkWeak.value = true
+            // Android 6'da bütün ağlar dinlenir: biri gidince öteki duruyor olabilir
+            noInternet.value = android.os.Build.VERSION.SDK_INT >= 24 || !app.online()
+        }
         override fun onCapabilitiesChanged(network: android.net.Network, capabilities: android.net.NetworkCapabilities) { evaluate(capabilities) }
     }
     init {
