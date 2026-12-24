@@ -1180,6 +1180,8 @@ private fun MoreScreen(onSheet: (String) -> Unit) {
 private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss: () -> Unit) {
     val updateVm: UpdateViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val updateState by updateVm.state.collectAsState()
+    // Model ilk kez okunuyorsa sıkıştırılmış dosya açılıp ayrıştırılır: ana iş parçacığında yapılmaz
+    val offlineInfo by produceState("…") { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.offlineInfo } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Ayarlar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
@@ -1208,7 +1210,7 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
                     Text("Süreler düzeltilmiş gösterilir. Kaynağın verdiği süre otobüsün durakta ve trafikte beklemesini hesaba katmıyor, " +
                         "bu yüzden genelde erken kalıyor. Uygulama bunu ölçülmüş otobüs varışlarına göre düzeltiyor. " +
                         "Otobüs ayrıntısında \"en erken\" süreyi de görürsün.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Bağlantı yoksa son canlı veriden geri sayılır; 15 dakikadan eskiyse tarifeden tahmin edilir (${vm.offlineInfo}).",
+                    Text("Bağlantı yoksa son canlı veriden geri sayılır; 15 dakikadan eskiyse tarifeden tahmin edilir ($offlineInfo).",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

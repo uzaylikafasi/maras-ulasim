@@ -144,7 +144,8 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
         val at = result?.fetchedAt ?: return
         if (result.offline || result.isOld() || learnedAt.put(path, at) == at) return
         val vehicles = runCatching { result.arrayData.let(::parseVehicles) }.getOrNull() ?: return
-        app.lights.observe(vehicles)
+        // İlk çağrı varlık dosyalarını okur, sonrakiler tercih dosyasına yazar: ana iş parçacığında yapılmaz
+        withContext(Dispatchers.IO) { app.lights.observe(vehicles) }
     }
     fun trackOnTap(value: Boolean) = action { app.store.setTrackOnTap(value) }
     fun stopRangeMeters(value: Int) = action { app.store.setStopRangeMeters(value) }
