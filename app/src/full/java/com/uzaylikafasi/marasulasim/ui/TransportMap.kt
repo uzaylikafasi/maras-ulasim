@@ -37,7 +37,6 @@ private const val MAP_BG_DARK = "#0F1724"
 private const val ARROW = "yon-oku"
 private const val FOCUS_SOURCE = "focus-source"
 private const val FOCUS_LAYER = "focus"
-private const val OUTSIDE = "il-disi"
 private const val ALL_STOPS = "all-stops"
 private const val ALL_STOPS_ICON = "all-stops-simge"
 // Duraklar kırmızı ve iri (Samet/Ömer: donuk mavi küçük nokta fark edilmiyordu); yakında içinde otobüs simgesi.
@@ -238,10 +237,6 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
         view.getMapAsync { m ->
             map = m
             m.cameraPosition = CameraPosition.Builder().target(LatLng(37.577, 36.877)).zoom(11.5).build()
-            // Harita Kahramanmaraş'ta kalır: dışarı kaydırılamaz, ülkeye uzaklaşılamaz (karo da istenmez)
-            m.setMinZoomPreference(ServiceArea.MIN_ZOOM)
-            m.setLatLngBoundsForCameraTarget(LatLngBounds.from(ServiceArea.MAX_LATITUDE, ServiceArea.MAX_LONGITUDE,
-                ServiceArea.MIN_LATITUDE, ServiceArea.MIN_LONGITUDE))
             m.uiSettings.isCompassEnabled = false
             // MapLibre logosu zorunlu değil, kaldırıldı. OpenStreetMap/OpenMapTiles künyesi (i) düğmesinde kalır.
             m.uiSettings.isLogoEnabled = false
@@ -252,7 +247,6 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
                 style.addImage(BUS_DOT, busBitmap(false), true)
                 style.addImage(CHEVRON, chevronBitmap(), true)
                 greenAreas(style)
-                maskOutside(style) // altlık ve yazılarının üstüne, sonradan eklenen her şeyin altına
                 addAllStops(style)
                 m.addOnCameraIdleListener { m.style?.let(::updateNearbyStops) }
                 addPlaces(style)
@@ -421,13 +415,6 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
                 .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(stop.longitude, stop.latitude)))))
         }
         return JSONObject().put("type", "FeatureCollection").put("features", features).toString()
-    }
-
-    /** Kahramanmaraş dışı düz zemin rengiyle örtülür. Tema değişince harita yeniden kurulduğu için yeniden eklenir. */
-    private fun maskOutside(style: Style) {
-        if (style.getSource(OUTSIDE) != null) return
-        style.addSource(GeoJsonSource(OUTSIDE, ServiceArea.outsideMask()))
-        style.addLayer(FillLayer(OUTSIDE, OUTSIDE).withProperties(fillColor(if (dark) MAP_BG_DARK else MAP_BG)))
     }
 
     /** Parklar, bahçeler ve ormanlık alanlar yeşil görünür (Positron bunları neredeyse gri çiziyor); koyu stilde koyu yeşil. */

@@ -120,9 +120,6 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
                     scale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
                     cx = wx - (centroid.x + pan.x - size.width / 2) / scale
                     cy = wy + (centroid.y + pan.y - size.height / 2) / scale
-                    // Ekran ortası Kahramanmaraş'tan çıkamaz
-                    cx = cx.coerceIn(ServiceArea.MIN_LONGITUDE * LON_SCALE, ServiceArea.MAX_LONGITUDE * LON_SCALE)
-                    cy = cy.coerceIn(ServiceArea.MIN_LATITUDE, ServiceArea.MAX_LATITUDE)
                 }
             }
             .pointerInput(Unit) {
