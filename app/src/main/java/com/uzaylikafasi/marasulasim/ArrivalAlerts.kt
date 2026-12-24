@@ -32,8 +32,15 @@ fun parseAlert(o: JSONObject) = ArrivalAlert(o.getString("id"),parseStop(o.getJS
     o.array("previousStops").texts(),o.array("upcomingStops").texts(),o.optLong("progressAt"),o.optLong("checkedAt"))
 
 data class AlertDecision(val alert: ArrivalAlert, val notify: Boolean = false)
-/** Yalnız taze canlı ETA (bekleme payıyla, bkz. StopEta) eşik aşımını tetikler; bilinmeyen süre sıfır sayılmaz. */
-fun evaluateAlert(alert: ArrivalAlert, arrivals: List<Arrival>?, now: Long): AlertDecision {
+/** Uyarının baktığı süre: ekrandaki (bekleme payıyla) ya da kaynağın beklemesiz süresi. Ortak pay kapalıyken de aynı sonucu verir. */
+fun alertSeconds(a: Arrival, byShown: Boolean, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI): Int? =
+    if (byShown) shownSeconds(a, live = true, shared = shared) else a.sourceSeconds ?: secondsOf(a)
+/** "Otobüs ekle" listesindeki süre: seçince takip kartında ve uyarıda aynı sayı çıkar. */
+fun trackedRemaining(a: Arrival, byShown: Boolean = BuildConfig.UYARI_EKRANDAKI_SURE, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI): String =
+    (if (byShown) alertSeconds(a, byShown = true, shared = shared) else null)?.let(::formatDuration) ?: a.remaining
+/** Yalnız taze canlı süre eşik aşımını tetikler (bkz. [alertSeconds]); bilinmeyen süre sıfır sayılmaz. */
+fun evaluateAlert(alert: ArrivalAlert, arrivals: List<Arrival>?, now: Long,
+                  byShown: Boolean = BuildConfig.UYARI_EKRANDAKI_SURE, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI): AlertDecision {
     if (!alert.active) return AlertDecision(alert)
     if (now - alert.createdAt >= ALERT_LIFETIME_MS || now < alert.createdAt) return AlertDecision(alert.copy(active=false,status="Takip süresi doldu"))
     if (arrivals == null) {
@@ -45,12 +52,12 @@ fun evaluateAlert(alert: ArrivalAlert, arrivals: List<Arrival>?, now: Long): Ale
         val count = alert.missing + 1
         return AlertDecision(alert.copy(missing=count,active=count<3,status=if(count<3) "Otobüs verisi bekleniyor" else "Otobüs geçti veya artık veri bildirmiyor"))
     }
-    val seconds = secondsOf(found)
+    val seconds = alertSeconds(found, byShown, shared)
     if (seconds != null && seconds <= 0) return AlertDecision(alert.copy(active=false,status="Otobüs durağa ulaştı"))
     val notify = seconds != null && seconds <= alert.minutes * 60 && !alert.notified
     return AlertDecision(alert.copy(missing=0,notified=alert.notified || notify,
         status=seconds?.let { s -> "Tahmini varış: ${formatDuration(s)}" +
-            found.sourceSeconds?.takeIf { s - it >= 60 }?.let { " (en erken ${formatDuration(it)})" }.orEmpty() } ?: "Varış süresi bilinmiyor"),notify)
+            alertSeconds(found, byShown = false)?.takeIf { s - it >= 60 }?.let { " (en erken ${formatDuration(it)})" }.orEmpty() } ?: "Varış süresi bilinmiyor"),notify)
 }
 
 fun trackingText(item: ArrivalAlert): String = buildString {
