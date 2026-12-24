@@ -241,7 +241,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             m.setMinZoomPreference(ServiceArea.MIN_ZOOM)
             m.setLatLngBoundsForCameraTarget(LatLngBounds.from(ServiceArea.MAX_LATITUDE, ServiceArea.MAX_LONGITUDE,
                 ServiceArea.MIN_LATITUDE, ServiceArea.MIN_LONGITUDE))
-            m.uiSettings.isCompassEnabled = true
+            m.uiSettings.isCompassEnabled = false
             // MapLibre logosu zorunlu değil, kaldırıldı. OpenStreetMap/OpenMapTiles künyesi (i) düğmesinde kalır.
             m.uiSettings.isLogoEnabled = false
             m.setStyle(Style.Builder().fromUri(if (dark) MAP_STYLE_DARK else MAP_STYLE)) { style ->
