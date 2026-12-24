@@ -237,6 +237,10 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
         view.getMapAsync { m ->
             map = m
             m.cameraPosition = CameraPosition.Builder().target(LatLng(37.577, 36.877)).zoom(11.5).build()
+            // Harita Kahramanmaraş'ta kalır: dışarı kaydırılamaz, ülkeye uzaklaşılamaz (karo da istenmez)
+            m.setMinZoomPreference(ServiceArea.MIN_ZOOM)
+            m.setLatLngBoundsForCameraTarget(LatLngBounds.from(ServiceArea.MAX_LATITUDE, ServiceArea.MAX_LONGITUDE,
+                ServiceArea.MIN_LATITUDE, ServiceArea.MIN_LONGITUDE))
             m.uiSettings.isCompassEnabled = true
             // MapLibre logosu zorunlu değil, kaldırıldı. OpenStreetMap/OpenMapTiles künyesi (i) düğmesinde kalır.
             m.uiSettings.isLogoEnabled = false

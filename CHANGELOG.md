@@ -9,6 +9,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 - Varış uyarıları artık ekrandaki süreye göre çalışır (önceden kaynağın beklemesiz süresine göre, genelde erken). Takip kartında en erken süre de yazar.
 - Otobüs sıradaki durak olarak bakılan durağa geliyorsa ya da 1 dakika ve altındaysa pay eklenmez.
 
+### Harita
+- Harita Kahramanmaraş'ta kalır: il dışına kaydırılamaz ve uzaklaştırılamaz. Konumun il dışındaysa harita oraya gitmez, kısa bir uyarı çıkar.
+
 ### Düzeltildi
 - Bağlantı kopunca son canlı veriden geri sayım beklemesiz süreyle yapılıyordu; widget ve bildirimde süre birden birkaç dakika kısalabiliyordu.
 - İki yenileme arasında süre 45 saniyeye kadar geri uzuyorsa önceki süre korunur.

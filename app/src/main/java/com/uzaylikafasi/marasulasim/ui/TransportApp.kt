@@ -159,7 +159,12 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         onSearch = { tab = 1 }, onLine = { openedLine = it }, onSelect = vm::select, onRemove = vm::removeFromMap,
                         onVehicle = { line, vehicle -> openedVehicle = line to vehicle }, onShowVehicles = vm::showVehicles,
                         estimating = estimating, onEstimate = vm::explainEstimate, onMapFailed = vm::mapLoadFailed,
-                        onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() }, onLocate = onLocate,
+                        onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() },
+                        // Şehir dışındaki konum kamerayı oraya çekmez
+                        onLocate = { show -> onLocate { lat, lng ->
+                            if (ServiceArea.contains(Coordinate(lat, lng))) show(lat, lng)
+                            else vm.notify("Konumun Kahramanmaraş dışında; harita şehirde kalıyor.")
+                        } },
                         onPlace = { name, at -> nearbyTitle = name; sheet = "nearby"; vm.nearby(at.latitude, at.longitude) })
                     1 -> SearchScreen(query, onQuery = { query = it; vm.search(it) }, search, settings, neighbourhoods, vm::favorite, vm::favorite,
                         { stop ->
