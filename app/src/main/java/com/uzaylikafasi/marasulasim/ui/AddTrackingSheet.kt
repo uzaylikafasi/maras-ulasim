@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.uzaylikafasi.marasulasim.TransportApplication
+import com.uzaylikafasi.marasulasim.trackedRemaining
 import com.uzaylikafasi.marasulasim.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -73,7 +74,7 @@ fun AddTrackingSheet(onDismiss: () -> Unit, onChoose: (Stop, Arrival) -> Unit) {
                     Panel(onClick = { selected?.let { onChoose(it,bus) } },modifier=Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text("${bus.code} · ${bus.plate}",style=MaterialTheme.typography.titleSmall)
-                            Text(bus.direction.ifBlank { bus.name }); Text("Kaynak tahmini: ${bus.remaining}")
+                            Text(bus.direction.ifBlank { bus.name }); Text("Tahmini varış: ${trackedRemaining(bus)}")
                         }
                     }
                 }

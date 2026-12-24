@@ -289,7 +289,8 @@ class OfflineModeTest {
             server.enqueue(MockResponse().setResponseCode(504))
             val r = repo.fetch(base, "", "/v1/stops/11", true)
             assertTrue(r.stale); assertFalse(r.offline)
-            assertEquals(360, parseArrivals(r.objectData.requiredArray("buses")).single().seconds)
+            val first = if (BuildConfig.ORTAK_BEKLEME_PAYI) Eta.arrival(480) else 480
+            assertEquals(first - 120, parseArrivals(r.objectData.requiredArray("buses")).single().seconds) // bekleme payı korunur; kapalıyken beklemesiz sayar
             now = java.time.Instant.parse("2026-11-11T07:30:00Z")
             server.enqueue(MockResponse().setResponseCode(504))
             assertTrue(repo.fetch(base, "", "/v1/stops/11", true).offline) // eski kayıt yerine tarife tahmini

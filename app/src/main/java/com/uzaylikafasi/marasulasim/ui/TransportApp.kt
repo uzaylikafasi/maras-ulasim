@@ -99,6 +99,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
         val tracked by vm.tracked.collectAsStateWithLifecycle()
         val neighbourhoods by vm.neighbourhoods.collectAsStateWithLifecycle()
         val estimating by vm.estimating.collectAsStateWithLifecycle()
+        val mapOffline by vm.mapOffline.collectAsStateWithLifecycle()
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var query by rememberSaveable { mutableStateOf("") }
@@ -159,7 +160,13 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         onSearch = { tab = 1 }, onLine = { openedLine = it }, onSelect = vm::select, onRemove = vm::removeFromMap,
                         onVehicle = { line, vehicle -> openedVehicle = line to vehicle }, onShowVehicles = vm::showVehicles,
                         estimating = estimating, onEstimate = vm::explainEstimate, onMapFailed = vm::mapLoadFailed,
-                        onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() }, onLocate = onLocate,
+                        onNearby = { nearbyTitle = null; sheet = "nearby"; vm.prepareNearby(); onNearby() },
+                        // İnternet yokken harita şehirle sınırlı; şehir dışındaki konum kamerayı oraya çekemez
+                        onLocate = { show -> onLocate { lat, lng ->
+                            if (!mapOffline || ServiceArea.contains(Coordinate(lat, lng))) show(lat, lng)
+                            else vm.notify("İnternet yokken harita Kahramanmaraş'la sınırlı; konumun dışarıda.")
+                        } },
+                        offline = mapOffline,
                         onPlace = { name, at -> nearbyTitle = name; sheet = "nearby"; vm.nearby(at.latitude, at.longitude) })
                     1 -> SearchScreen(query, onQuery = { query = it; vm.search(it) }, search, settings, neighbourhoods, vm::favorite, vm::favorite,
                         { stop ->
@@ -236,6 +243,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     StateNotice(detail)
                     detail.result?.let { result ->
+                        val now by produceState(Instant.now(), result) { while (true) { value = Instant.now(); kotlinx.coroutines.delay(5_000) } }
                         if (result.offline || result.stale) OfflineNotice(result)
                         val buses = runCatching { result.objectData.requiredArray("buses") }.getOrNull()
                         val all = runCatching { buses?.let(::parseArrivals) }.getOrNull().orEmpty()
@@ -245,13 +253,13 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         else if (arrivals.isEmpty()) EmptyHint(Icons.Outlined.Schedule, "Şu an yaklaşan otobüs görünmüyor", "Biraz sonra yenile.")
                         // Otobüse dokununca (ayarlardan açıksa) haritada yalnız o otobüs izlenir
                         val track: ((Arrival) -> Unit)? = if (settings.trackOnTap) { a -> vm.track(a, stop); tab = 0; openedStop = null; vm.clearDetail() } else null
-                        // Düzeltilmiş süreyle sırala (Eta): en erken gelen üstte
-                        val rows = arrivals.sortedBy { displaySeconds(it, result.offline) ?: Int.MAX_VALUE }
+                        // Bekleme payı eklenmiş süreyle sırala (Eta): en erken gelen üstte
+                        val rows = arrivals.sortedBy { shownSeconds(it, live = !result.offline && !result.stale) ?: Int.MAX_VALUE }
                         // Kalabalık duraklarda ilk 3 otobüs; gerisi "Tümünü göster" ile açılır
                         val shown = if (showAllArrivals) rows else rows.take(3)
                         shown.forEachIndexed { index, arrival -> AnimatedListItem(index) {
-                            ArrivalCard(arrival, result.offline, result.offline || result.stale, if (result.offline) "tahmin" else "son veri",
-                                { if (settings.trackOnTap && arrival.plate.isNotBlank()) track?.invoke(arrival) else openedArrival = stop to arrival })
+                            ArrivalCard(arrival, result.offline || result.stale, if (result.offline) "tahmin" else "son veri", old = VeriYasi.waitedOnScreen(result, now),
+                                onClick = { if (settings.trackOnTap && arrival.plate.isNotBlank()) track?.invoke(arrival) else openedArrival = stop to arrival })
                         } }
                         if (rows.size > 3) TextButton(onClick = { showAllArrivals = !showAllArrivals }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (showAllArrivals) "Daha az göster" else "Tümünü göster · ${rows.size} otobüs")
@@ -264,12 +272,19 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
             }
         }
         alertSelection?.let { (stop, arrival) -> ArrivalAlertDialog(stop,arrival) { alertSelection=null } }
-        openedArrival?.let { (stop, arrival) ->
+        openedArrival?.let { (stop, opened) ->
+            val sameStop = openedStop?.id == stop.id
+            val answer = detail.result.takeIf { sameStop }
+            val open = VeriYasi.latest(opened, answer, failed = sameStop && detail.error != null)
+            // Otobüs listeden düşerse açılıştaki değil, son görülen süre kalsın
+            LaunchedEffect(open) { if (!open.old && openedArrival?.second === opened) openedArrival = stop to open.arrival }
+            val arrival = open.arrival
+            val now by produceState(Instant.now(), answer) { while (true) { value = Instant.now(); kotlinx.coroutines.delay(5_000) } }
+            val waited = answer?.let { VeriYasi.waitedOnScreen(it, now) } == true
             val line = snapshots.values.map { it.line }.firstOrNull { it.id.toString() == arrival.lineId && it.code == arrival.code }
                 ?: settings.lines.firstOrNull { it.id.toString() == arrival.lineId && it.code == arrival.code }
             BusSheet(arrival.code, arrival.plate, arrival.direction.ifBlank { line?.directionName.orEmpty() }, arrival.name.ifBlank { line?.name.orEmpty() },
-                stop = stop, arrival = arrival, nextStop = arrival.nextStop, speed = null, estimate = detail.result?.let { it.offline || it.stale } == true,
-                offlineEstimate = detail.result?.offline == true,
+                stop = stop, arrival = arrival, nextStop = arrival.nextStop, speed = null, estimate = detail.result?.let { it.offline || it.stale } == true, old = open.old || waited,
                 favoritePlate = arrival.plate in settings.plates, onDismiss = { openedArrival = null },
                 onTrack = { vm.track(arrival, stop); tab = 0; openedStop = null; openedArrival = null; vm.clearDetail() },
                 onAlert = if (arrival.plate.isNotBlank() && arrival.lineId.toLongOrNull() != null) ({ alertSelection = stop to arrival; openedArrival = null }) else null,
@@ -385,7 +400,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                       onSearch: () -> Unit, onLine: (Line) -> Unit, onSelect: (Line) -> Unit, onRemove: (Line) -> Unit,
                       onVehicle: (Line, Vehicle) -> Unit, onShowVehicles: (Boolean) -> Unit,
                       onNearby: () -> Unit, onLocate: ((Double, Double) -> Unit) -> Unit, onPlace: (String, Coordinate) -> Unit,
-                      estimating: Boolean = false, onEstimate: () -> Unit = {}, onMapFailed: () -> Unit = {}) {
+                      estimating: Boolean = false, onEstimate: () -> Unit = {}, onMapFailed: () -> Unit = {}, offline: Boolean = false) {
     var locate by remember { mutableStateOf<Pair<Long, Coordinate>?>(null) }
     var mapError by remember { mutableStateOf<String?>(null) }
     var mapAttempt by remember { mutableIntStateOf(0) }
@@ -399,7 +414,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
         key(mapAttempt) {
             TransportMap(snapshots, focus, settings.plates, tracked != null || settings.showVehicles, locate, Modifier.fillMaxSize(),
                 stopRangeMeters = settings.stopRangeMeters, showAllStops = settings.showAllStops, dark = LocalDark.current && settings.darkMap, appDark = LocalDark.current,
-                follow = tracked?.let { t -> trackedBus?.let { it.coordinate to t.stop } }, onStopClick = onStop, onVehicleClick = onVehicle,
+                follow = tracked?.let { t -> trackedBus?.let { it.coordinate to t.stop } }, offline = offline, onStopClick = onStop, onVehicleClick = onVehicle,
                 onPlaceClick = onPlace, onError = { mapError = it; if (it != null) onMapFailed() })
         }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -610,7 +625,7 @@ private fun LineBadgeButton(code: String, favorite: Boolean = false, onLongClick
 }
 
 @Composable
-private fun ArrivalCard(arrival: Arrival, offline: Boolean = false, estimate: Boolean = false, estimateLabel: String = "tahmin", onClick: (() -> Unit)? = null) {
+private fun ArrivalCard(arrival: Arrival, estimate: Boolean = false, estimateLabel: String = "tahmin", old: Boolean = false, onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(20.dp)
     Surface(shape = shape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(shape).clickable(onClickLabel = "Otobüs bilgileri", onClick = onClick) else Modifier)) {
@@ -629,15 +644,16 @@ private fun ArrivalCard(arrival: Arrival, offline: Boolean = false, estimate: Bo
                 if (arrival.nextStop.isNotBlank() && arrival.nextStop != heading) Text("Sonraki durak: ${arrival.nextStop}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ArrivalTime(arrival, offline, estimate, estimateLabel)
+            ArrivalTime(arrival, estimate, estimateLabel, old)
         }
     }
 }
 
-/** Sağda büyük dakika (düzeltilmiş, bkz. Eta); altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
+/** Sağda büyük dakika (bekleme payı eklenmiş, bkz. Eta); altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
 @Composable
-private fun ArrivalTime(arrival: Arrival, offline: Boolean, estimate: Boolean, estimateLabel: String = "tahmin") {
-    val total = displaySeconds(arrival, offline)
+private fun ArrivalTime(arrival: Arrival, offline: Boolean, estimateLabel: String = "tahmin", old: Boolean = false) {
+    val total = shownSeconds(arrival, live = !offline)
+    val estimate = offline || old // yalnız görünüş: ekranda bekleyen canlı veri de "son veri" diye işaretlenir
     val dark = LocalDark.current
     val tone = if (estimate) (if (dark) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
     Column(horizontalAlignment = Alignment.End) {
@@ -665,7 +681,7 @@ private fun ArrivalTime(arrival: Arrival, offline: Boolean, estimate: Boolean, e
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BusSheet(code: String, plate: String, direction: String, lineName: String, stop: Stop?, arrival: Arrival?, nextStop: String,
-                     speed: Double?, estimate: Boolean, offlineEstimate: Boolean = false, favoritePlate: Boolean, onDismiss: () -> Unit, onTrack: (() -> Unit)?,
+                     speed: Double?, estimate: Boolean, old: Boolean = false, favoritePlate: Boolean, onDismiss: () -> Unit, onTrack: (() -> Unit)?,
                      onAlert: (() -> Unit)?, onFavoritePlate: (() -> Unit)?, onLine: (() -> Unit)?) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -682,8 +698,9 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Kapat") }
             }
-            val source = arrival?.let(::secondsOf)
-            val seconds = arrival?.let { displaySeconds(it, offlineEstimate) }
+            val source = arrival?.let { sourceSecondsOf(it) }
+            val seconds = arrival?.let { shownSeconds(it, live = !estimate) }
+            val unsure = estimate || old // yalnız görünüş: son bilinen süre canlı gibi durmaz
             if (stop != null && arrival != null) Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -691,15 +708,15 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                         Text(listOfNotNull("durağa", arrival.distance.takeIf { it.isNotBlank() }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Kaynak süresi neredeyse hiç geç kalmaz: en erken bu kadar sürede gelebilir
-                        if (!offlineEstimate && source != null && seconds != null && (seconds - source) >= 60)
+                        if (!unsure && source != null && seconds != null && (seconds - source) >= 60)
                             Text("En erken ${(source + 30) / 60} dk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    val tone = if (estimate) (if (LocalDark.current) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
+                    val tone = if (unsure) (if (LocalDark.current) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
                     when {
                         seconds == null -> Text(arrival.remaining, style = MaterialTheme.typography.titleMedium, color = tone)
                         seconds < 60 -> Text("Şimdi", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = tone)
                         else -> Row(verticalAlignment = Alignment.Bottom) {
-                            Text("${if (estimate) "~" else ""}${(seconds + 30) / 60}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = tone)
+                            Text("${if (unsure) "~" else ""}${(seconds + 30) / 60}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = tone)
                             Text("dk", Modifier.padding(start = 3.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -728,7 +745,8 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                 onFavoritePlate?.let { QuickAction(if (favoritePlate) Icons.Outlined.Star else Icons.Outlined.StarOutline, if (favoritePlate) "Favoride" else "Plaka", Modifier.weight(1f), favoritePlate, it) }
                 onLine?.let { QuickAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Duraklar", Modifier.weight(1f), onClick = it) }
             }
-            if (arrival != null) Text(if (estimate) "Bağlantı yok; süre son veriden ya da tarifeden." else "Süre kaynağın canlı tahmini.",
+            if (arrival != null) Text(if (estimate) "Bağlantı yok; süre son veriden ya da tarifeden." else if (old) "Otobüs son yanıtta yok ya da veri yenilenemedi; süre son bilinen değer."
+                else "Canlı tahmin; durak ve ışık beklemesi için pay eklenmiş.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -1176,6 +1194,8 @@ private fun MoreScreen(onSheet: (String) -> Unit) {
 private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss: () -> Unit) {
     val updateVm: UpdateViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val updateState by updateVm.state.collectAsState()
+    // Model ilk kez okunuyorsa sıkıştırılmış dosya açılıp ayrıştırılır: ana iş parçacığında yapılmaz
+    val offlineInfo by produceState("…") { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.offlineInfo } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Ayarlar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
@@ -1195,6 +1215,7 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
                 SettingSwitch(Icons.Outlined.DirectionsBus, "Otobüsleri göster", "Haritadaki hatların otobüsleri canlı görünür", settings.showVehicles, vm::showVehicles)
                 SettingSwitch(Icons.Outlined.MyLocation, "Dokununca izle", "Duraktaki otobüse dokununca ayrıntı yerine harita açılır ve yalnız o otobüs görünür", settings.trackOnTap, vm::trackOnTap)
                 StopRangeSetting(settings.stopRangeMeters, settings.showAllStops, vm::stopRangeMeters, vm::showAllStops)
+                if (OfflineMap.available) OfflineMapRow()
             }
             SettingsGroup("Durak") {
                 SettingSwitch(Icons.Outlined.StarOutline, "Sadece favori hatlar", "Durakta yalnız favori hatlarının otobüsleri listelenir", settings.favoritesOnly, vm::favoritesOnly)
@@ -1204,7 +1225,7 @@ private fun SettingsSheet(settings: Settings, vm: TransportViewModel, onDismiss:
                     Text("Süreler düzeltilmiş gösterilir. Kaynağın verdiği süre otobüsün durakta ve trafikte beklemesini hesaba katmıyor, " +
                         "bu yüzden genelde erken kalıyor. Uygulama bunu ölçülmüş otobüs varışlarına göre düzeltiyor. " +
                         "Otobüs ayrıntısında \"en erken\" süreyi de görürsün.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Bağlantı yoksa son canlı veriden geri sayılır; 15 dakikadan eskiyse tarifeden tahmin edilir (${vm.offlineInfo}).",
+                    Text("Bağlantı yoksa son canlı veriden geri sayılır; 15 dakikadan eskiyse tarifeden tahmin edilir ($offlineInfo).",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1238,6 +1259,25 @@ private fun SettingSwitch(icon: ImageVector, title: String, subtitle: String, ch
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null)
+    }
+}
+/** Çevrimdışı Maraş haritası: durum, boyut ve tek düğme (indir, vazgeç, sil). */
+@Composable
+private fun OfflineMapRow() {
+    val context = LocalContext.current
+    val state by OfflineMap.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { OfflineMap.load(context) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Map, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Çevrimdışı Maraş haritası", style = MaterialTheme.typography.titleSmall)
+            Text(regionLine(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when (state.phase) {
+            RegionPhase.NONE, RegionPhase.FAILED -> OutlinedButton(onClick = { OfflineMap.download(context) }) { Text("İndir") }
+            RegionPhase.READY -> OutlinedButton(onClick = { OfflineMap.delete(context) }) { Text("Sil") }
+            else -> OutlinedButton(onClick = { OfflineMap.delete(context) }) { Text("Vazgeç") }
+        }
     }
 }
 private val STOP_RANGE_PRESETS = listOf(300, 750, 1500, 3000)

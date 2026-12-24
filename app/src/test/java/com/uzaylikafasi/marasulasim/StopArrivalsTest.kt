@@ -28,11 +28,18 @@ class StopArrivalsTest {
 
     @Test fun `remaining time counts down from the fetch time and drops passed buses`() = runBlocking {
         var now = 1_000_000L
-        val cache = StopArrivals({ result(300) }, null, clock = { now })
+        val cache = StopArrivals({ result(300) }, null, shared = true, clock = { now })
         val e = cache.get(1)
-        assertEquals(Eta.corrected(300), e.upcoming(now).single().second) // canlı süre düzeltilmiş gösterilir
-        assertEquals(Eta.corrected(300) - 120, e.upcoming(now + 120_000).single().second)
+        assertEquals(300, e.upcoming(now).single().second) // süre depodan hazır gelir, burada yeniden pay eklenmez
+        assertEquals(300 - 120, e.upcoming(now + 120_000).single().second)
         assertTrue(e.upcoming(now + 600_000).isEmpty())
+    }
+
+    @Test fun `switch off adds waiting while showing live data but not to an estimate`() = runBlocking {
+        val live = StopArrivals({ result(300) }, null, shared = false, clock = { 0L }).get(1)
+        assertEquals(451 - 60, live.upcoming(60_000).single().second)
+        val estimate = StopArrivals({ result(300, offline = true) }, null, shared = false, clock = { 0L }).get(1)
+        assertEquals(300 - 60, estimate.upcoming(60_000).single().second)
     }
 
     @Test fun `last live answer survives a restart but an estimate is not saved`() = runBlocking {

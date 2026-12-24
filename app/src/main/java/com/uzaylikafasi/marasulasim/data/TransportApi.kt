@@ -136,7 +136,9 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
                           private val offline: OfflineProvider? = null, private val softTimeoutMs: Long = OfflinePolicy.SOFT_TIMEOUT_MS,
                           /** Telefonun bağlantısı var mı; yoksa yedek beklemeden hemen gösterilir (ağ yine denenir). */
                           private val online: () -> Boolean = { true },
-                          private val clock: () -> java.time.Instant = java.time.Instant::now) {
+                          private val clock: () -> java.time.Instant = java.time.Instant::now,
+                          sharedWaiting: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI) {
+    private val stopEta = StopEta(sharedWaiting) { clock().toEpochMilli() }
     private fun cacheKey(base: String, key: String, path: String): String {
         val scope = if (key.isEmpty()) "" else java.security.MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray()).joinToString("") { "%02x".format(it) } + "|"
@@ -156,10 +158,12 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
         outcome.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
         val raw = outcome.getOrNull()
         if (raw != null) {
-            val decoded = decodeEnvelope(raw)
-            if (!live) runCatching { cache.write(cacheKey, raw) }
+            // Durak varışlarında bekleme payı burada eklenir; önbellek ve geri sayım da bu sayıyı kullanır.
+            val answer = if (LastLive.applies(path)) stopEta.apply(path.substringAfterLast('/').toLong(), raw) else raw
+            val decoded = decodeEnvelope(answer)
+            if (!live) runCatching { cache.write(cacheKey, answer) }
             // Durak varışlarının son canlı yanıtı ayrı saklanır: bağlantı koparsa geri sayımla kullanılır.
-            else if (LastLive.applies(path)) runCatching { cache.write("live|$cacheKey", raw) }
+            else if (LastLive.applies(path)) runCatching { cache.write("live|$cacheKey", answer) }
             return@coroutineScope decoded
         }
         val e = outcome.exceptionOrNull()!!

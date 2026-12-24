@@ -37,6 +37,7 @@ import com.uzaylikafasi.marasulasim.MainActivity
 import com.uzaylikafasi.marasulasim.R
 import com.uzaylikafasi.marasulasim.data.Arrival
 import com.uzaylikafasi.marasulasim.data.StopArrivals
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 import com.uzaylikafasi.marasulasim.data.badgeColorFor
 import com.uzaylikafasi.marasulasim.data.lineTextColorFor
 import java.time.Instant
@@ -115,11 +116,11 @@ internal fun Freshness(entry: StopArrivals.Entry?, now: Long) {
     val (label, color) = when {
         old -> "veri eski" to W.warn
         entry.estimate -> "tahmin" to W.estimate
-        else -> "canlı" to W.live
+        else -> VeriYasi.widgetLabel(false) to if (com.uzaylikafasi.marasulasim.BuildConfig.VERI_YASI) W.muted else W.live
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(GlanceModifier.size(6.dp).background(color).cornerRadius(3.dp)) {}
-        Text(" $label · ${W.clock(entry.fetchedAt)}", style = TextStyle(color = W.muted, fontSize = 11.sp))
+        Text(" $label · ${W.clock(VeriYasi.clockOf(entry))}", style = TextStyle(color = W.muted, fontSize = 11.sp))
     }
 }
 
