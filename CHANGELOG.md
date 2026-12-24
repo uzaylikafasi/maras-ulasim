@@ -7,11 +7,14 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 ### Değişti
 - Durak ve kırmızı ışık beklemesi için eklenen pay artık her yerde aynı: durak ekranı, otobüs ayrıntısı, otobüs ekleme, takip kartı, varış uyarıları, widget'lar ve sabit durak bildirimi aynı süreyi gösterir. Pay 2.1.0'da ölçülen düzeltmedir, üstüne ikinci kez eklenmez.
 - Varış uyarıları artık ekrandaki süreye göre çalışır (önceden kaynağın beklemesiz süresine göre, genelde erken). Takip kartında en erken süre de yazar.
-- Otobüs sıradaki durak olarak bakılan durağa geliyorsa ya da 1 dakika ve altındaysa pay eklenmez.
+- Otobüsün sıradaki durağı bakılan duraksa pay kalkar; birden değil bir dakikada azalarak, ekrandaki süre birkaç dakika düşmesin diye.
+- Eski veri eski görünür: veri gecikince widget "canlı" yerine verinin saatini, bekleyen ekran ve takip kartı "son veri" yazar.
+- Yukarıdaki değişikliklerin, il haritasının ve pusulanın her biri derleme zamanı anahtarıyla kapatılabilir: `ozellikler.properties`. Kapalı olan 2.1.0'daki gibi davranır.
 
 ### Harita
-- Haritada Kahramanmaraş dışı görünmez: şehri çevreleyen kutunun dışı düz zemin rengiyle örtülür (lite sürümde zaten altlık harita yok).
-- Harita Kahramanmaraş'ta kalır: il dışına kaydırılamaz ve uzaklaştırılamaz. Konumun il dışındaysa harita oraya gitmez, kısa bir uyarı çıkar.
+- İnternet varken bütün harita serbest; açılış yine Kahramanmaraş'ta.
+- İnternet yokken harita Kahramanmaraş'la sınırlanır: ilin dışı düz zemin rengiyle örtülür, dışarı kaydırılamaz ve uzaklaştırılamaz (lite sürümde altlık harita yok).
+- Ayarlar > Çevrimdışı Maraş haritası: bir dokunuşla telefona iner (tarifesiz Wi-Fi beklenir, yarım kalırsa sürer), internet yokken kullanılır, istenince silinir.
 - Harita döndürülünce sağ üstte çıkan pusula kaldırıldı; döndürme aynı.
 
 ### Başarım

@@ -66,6 +66,25 @@ Kaldırılanlar: deneysel "durak payı", "kırmızı ışık payı" ve "kaynak s
 
 Hesap artık canlı durak yanıtı alınır alınmaz uygulanır (`data/Eta.kt`, `StopEta`); ekran, takip, uyarı, widget, sabit bildirim ve bağlantısız geri sayım aynı sayıyı kullanır. Varış uyarıları da buna bağlandı; yukarıdaki "uyarılar düzeltilmemiş süreyle çalışır" kararının yerini aldı. Uyarı kaçırma riski buna göre artar (her dört tahminden biri 1 dk'dan fazla geç kalabiliyor); takip kartı bu yüzden en erken süreyi de gösterir.
 
-Ölçülmemiş sınır kuralları: sıradaki durak bakılan duraksa ve kalan süre 60 sn ve altındaysa pay yok; pay en çok 10 dakika; 45 sn'ye kadar geri sıçrama gösterilmez. Bunlar telefonda ve gerçek varışlarla doğrulanmalı.
+Ölçülmemiş sınır kuralları: pay en çok 10 dakika; 45 sn'ye kadar geri sıçrama gösterilmez; sıradaki durak kuralında payın kalkma süresi bir dakika (aşağıda). Bunlar telefonda ve gerçek varışlarla doğrulanmalı.
+
+### Sıradaki durak bakılan duraksa pay — 24 Aralık 2026
+
+Önceki hâlinde pay, otobüsün sıradaki durağı bakılan durak olunca birden kalkıyordu; ekrandaki süre bir yenilemede dakikalarca düşebiliyordu. "Kural mı yanlış, geçiş mi?" sorusuna depodaki öğrenilmiş sefer sürelerinden bakıldı (`tools/eta/tek_aralik.py`): ardışık iki durak arasındaki gerçek süre, kaynağın sabit hızıyla (tek kayıttan 682 m / 81 sn = 8,42 m/sn) hesaplanan süreye bölündü.
+
+| İki durak arası | Gerçek / kaynak (medyan) | Aralık sayısı |
+|---|---|---|
+| 100–300 m | 1,58 | 1693 |
+| 300–500 m | 1,47 | 1876 |
+| 500–750 m | 1,14 | 371 |
+| 750–1000 m | 1,02 | 192 |
+| 1000–2000 m | 0,85 | 118 |
+| 2000 m üstü | 0,75 | 35 |
+
+Payın kalkması uzun aralıkta (payın dakikaları bulduğu yerde) doğru yönde: gerçek süre kaynağa eşit ya da ondan kısa. Bu yüzden kural kaldı, yalnız geçiş yumuşatıldı: pay bir dakikada azalarak kalkar (30 saniyelik yenilemeyle ör. 7 → 5 → 4 dk). Bir dakika ölçüm değil, gösterim seçimidir; daha uzunu daha yumuşak olur ama otobüsü kaçırtabilir. Kısa aralıkta oran yüksek görünüyor; bu süreler duraktaki beklemeyi de içerdiğinden otobüs yaklaşırken ne kadar pay gerektiğini tek başına göstermez.
+
+Sınırlar: hız tek kayıttan çıkarıldı, öğrenilmiş süreler gürültülü, 8 Aralık ölçümünün ham kayıtları depoda yok. Gerçek varışlarla ayrıca ölçülmeli.
+
+"Kalan süre 60 sn ve altındaysa pay yok" kuralı kaldırıldı: tam eşikte süreyi bir anda 19 sn değiştiriyordu. Tablo zaten yakında kesintisiz sıfıra iniyor.
 
 Cihazda öğrenilen ışıklar (`data/TrafficLights.kt`) toplanmaya devam ediyor ama hesapta kullanılmıyor. Hat bazında yeniden ölçüm yapılırsa girdi olabilir.
