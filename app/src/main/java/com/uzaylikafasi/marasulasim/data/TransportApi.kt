@@ -136,8 +136,9 @@ class TransportRepository(private val api: TransportApi, private val cache: Resp
                           private val offline: OfflineProvider? = null, private val softTimeoutMs: Long = OfflinePolicy.SOFT_TIMEOUT_MS,
                           /** Telefonun bağlantısı var mı; yoksa yedek beklemeden hemen gösterilir (ağ yine denenir). */
                           private val online: () -> Boolean = { true },
-                          private val clock: () -> java.time.Instant = java.time.Instant::now) {
-    private val stopEta = StopEta { clock().toEpochMilli() }
+                          private val clock: () -> java.time.Instant = java.time.Instant::now,
+                          sharedWaiting: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI) {
+    private val stopEta = StopEta(sharedWaiting) { clock().toEpochMilli() }
     private fun cacheKey(base: String, key: String, path: String): String {
         val scope = if (key.isEmpty()) "" else java.security.MessageDigest.getInstance("SHA-256")
             .digest(key.toByteArray()).joinToString("") { "%02x".format(it) } + "|"

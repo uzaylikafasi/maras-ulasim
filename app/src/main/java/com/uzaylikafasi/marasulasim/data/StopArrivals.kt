@@ -16,11 +16,13 @@ class StopArrivals(
     private val fetch: suspend (Long) -> ApiResult,
     private val dir: File?,
     private val ttlMs: Long = 20_000,
+    private val shared: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean) {
+    data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean,
+                     val shared: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI) {
         /** [now] anında kalan saniye: kaynak süresinden, yanıt alındığından beri geçen süre düşülür. */
-        fun remaining(a: Arrival, now: Long): Int? = secondsOf(a)?.let { it - ((now - fetchedAt) / 1000).toInt() }
+        fun remaining(a: Arrival, now: Long): Int? = shownSeconds(a, live = !estimate, shared = shared)?.let { it - ((now - fetchedAt) / 1000).toInt() }
         /** Sıradaki otobüsler, geçmiş olanlar atılmış, en yakın önce. */
         fun upcoming(now: Long): List<Pair<Arrival, Int?>> = arrivals.map { it to remaining(it, now) }
             .filter { (_, s) -> s == null || s > -30 }.sortedBy { (_, s) -> s ?: Int.MAX_VALUE }
@@ -38,7 +40,7 @@ class StopArrivals(
         entries[stopId]?.takeIf { !force && now - it.fetchedAt < ttlMs }?.let { return@withLock it }
         val result = fetch(stopId)
         val arrivals = parseArrivals(result.objectData.requiredArray("buses"))
-        val entry = Entry(stopId, arrivals, clock(), result.offline || result.stale)
+        val entry = Entry(stopId, arrivals, clock(), result.offline || result.stale, shared)
         entries[stopId] = entry
         if (!entry.estimate) writeDisk(entry)
         entry
@@ -60,6 +62,6 @@ class StopArrivals(
     }
     private fun readDisk(id: Long): Entry? = runCatching {
         val o = JSONObject(file(id)?.takeIf { it.exists() }?.readText() ?: return null)
-        Entry(id, parseArrivals(o.getJSONArray("buses")), o.getLong("fetchedAt"), estimate = false)
+        Entry(id, parseArrivals(o.getJSONArray("buses")), o.getLong("fetchedAt"), estimate = false, shared = shared)
     }.getOrNull()
 }

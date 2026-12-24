@@ -251,7 +251,7 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         // Otobüse dokununca (ayarlardan açıksa) haritada yalnız o otobüs izlenir
                         val track: ((Arrival) -> Unit)? = if (settings.trackOnTap) { a -> vm.track(a, stop); tab = 0; openedStop = null; vm.clearDetail() } else null
                         // Bekleme payı eklenmiş süreyle sırala (Eta): en erken gelen üstte
-                        val rows = arrivals.sortedBy { secondsOf(it) ?: Int.MAX_VALUE }
+                        val rows = arrivals.sortedBy { shownSeconds(it, live = !result.offline && !result.stale) ?: Int.MAX_VALUE }
                         // Kalabalık duraklarda ilk 3 otobüs; gerisi "Tümünü göster" ile açılır
                         val shown = if (showAllArrivals) rows else rows.take(3)
                         shown.forEachIndexed { index, arrival -> AnimatedListItem(index) {
@@ -641,7 +641,7 @@ private fun ArrivalCard(arrival: Arrival, estimate: Boolean = false, estimateLab
 /** Sağda büyük dakika (bekleme payı eklenmiş, bkz. Eta); altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
 @Composable
 private fun ArrivalTime(arrival: Arrival, estimate: Boolean, estimateLabel: String = "tahmin") {
-    val total = secondsOf(arrival)
+    val total = shownSeconds(arrival, live = !estimate)
     val dark = LocalDark.current
     val tone = if (estimate) (if (dark) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
     Column(horizontalAlignment = Alignment.End) {
@@ -686,8 +686,8 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Kapat") }
             }
-            val source = arrival?.sourceSeconds
-            val seconds = arrival?.let(::secondsOf)
+            val source = arrival?.let { sourceSecondsOf(it) }
+            val seconds = arrival?.let { shownSeconds(it, live = !estimate) }
             if (stop != null && arrival != null) Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -1,5 +1,6 @@
 package com.uzaylikafasi.marasulasim.data
 
+import com.uzaylikafasi.marasulasim.BuildConfig
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -15,8 +16,6 @@ import kotlin.math.roundToInt
  * otobüs kaçırılmasın.
  */
 object Eta {
-    /** Bu süre ve altındaki otobüs "geliyor" sayılır: pay eklenmez. */
-    const val ARRIVING_SECONDS = 60
     /** Eklenen bekleme payının üst sınırı. */
     const val MAX_WAIT_SECONDS = 600
     /** İki yenileme arasında bundan küçük geri sıçramalar (süre yeniden artıyor) gösterilmez. */
@@ -34,15 +33,11 @@ object Eta {
         return table.last().second
     }
 
-    /**
-     * Gösterilecek kalan süre. [nextStopIsTarget]: otobüs önceki durağı geçmiş, sıradaki durağı bakılan durak; arada
-     * bekleyeceği durak kalmadığı için pay eklenmez.
-     */
-    fun arrival(source: Int, nextStopIsTarget: Boolean = false): Int {
-        val s = source.coerceAtLeast(0)
-        if (nextStopIsTarget || s <= ARRIVING_SECONDS) return s
-        return s + (s * (factor(s) - 1)).roundToInt().coerceIn(0, MAX_WAIT_SECONDS)
-    }
+    /** Eklenen bekleme payı. Otobüs yaklaştıkça kesintisiz sıfıra iner; bir eşikte birden kalkmaz. */
+    fun waiting(source: Int): Int = source.coerceAtLeast(0).let { s -> (s * (factor(s) - 1)).roundToInt().coerceIn(0, MAX_WAIT_SECONDS) }
+
+    /** Gösterilecek kalan süre. */
+    fun arrival(source: Int): Int = source.coerceAtLeast(0) + waiting(source)
 
     /** Küçük yukarı sıçramada önceki gösterilen süre korunur; düşüş ve büyük artış (gerçek gecikme) hemen yansır. */
     fun steady(previous: Int?, fresh: Int): Int =
@@ -50,15 +45,25 @@ object Eta {
 }
 
 /**
+ * Ekranda gösterilecek kalan süre. [shared] açıkken pay [StopEta] ile zaten eklenmiştir. Kapalıyken 2.1.0'daki gibi yalnız
+ * canlı veride ([live]) ve yalnız gösterilirken eklenir; bağlantısız geri sayım beklemesiz kalır.
+ */
+fun shownSeconds(a: Arrival, live: Boolean, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI): Int? =
+    secondsOf(a)?.let { if (shared || !live) it else Eta.arrival(it) }
+
+/** Kaynağın beklemesiz süresi ("en erken" için); bilinmiyorsa null. */
+fun sourceSecondsOf(a: Arrival, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI): Int? = if (shared) a.sourceSeconds else secondsOf(a)
+
+/**
  * Canlı durak yanıtına [Eta] hesabını TEK yerde uygular: ekran, takip kartı, uyarılar, widget'lar, sabit bildirim ve
  * bağlantı kopunca geri sayım aynı sayıyı görür. `timeToStop` gösterilecek süre olur, kaynağın süresi `sourceTime`da
  * kalır ("en erken" için). Çevrimdışı model yanıtları buradan geçmez: öğrenilen sefer süresi beklemeleri zaten içerir.
  */
-class StopEta(private val clock: () -> Long = System::currentTimeMillis) {
-    private class Shown(val seconds: Int, val nextStopIsTarget: Boolean, val at: Long)
+class StopEta(private val shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI, private val clock: () -> Long = System::currentTimeMillis) {
+    private class Shown(val seconds: Int, val at: Long)
     private val shown = ConcurrentHashMap<String, Shown>()
 
-    fun apply(stopId: Long, raw: String): String = runCatching {
+    fun apply(stopId: Long, raw: String): String = if (!shared) raw else runCatching {
         val root = JSONObject(raw)
         val buses = root.getJSONObject("data").getJSONArray("buses")
         val now = clock()
@@ -70,12 +75,8 @@ class StopEta(private val clock: () -> Long = System::currentTimeMillis) {
             val plate = bus.optString("plate")
             val key = if (plate.isBlank()) null else "$stopId|${bus.optString("lineId")}|$plate"
             val previous = key?.let { shown[it] }
-            // Kaynak sıradaki durağı bir an geri alırsa süre yeniden uzamasın. Süre belirgin uzadıysa otobüs durağı
-            // geçmiş, yeni turu gösteriliyor demektir: bekleme payı yeniden eklenir.
-            val last = bus.optLong("nextStopId") == stopId ||
-                (previous?.nextStopIsTarget == true && source <= previous.seconds + Eta.JITTER_SECONDS)
-            val seconds = Eta.steady(previous?.seconds, Eta.arrival(source, last))
-            if (key != null) shown[key] = Shown(seconds, last, now)
+            val seconds = Eta.steady(previous?.seconds, Eta.arrival(source))
+            if (key != null) shown[key] = Shown(seconds, now)
             bus.put("sourceTime", source).put("timeToStop", seconds).put("remaining_time", formatDuration(seconds))
         }
         root.toString()
