@@ -238,6 +238,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             map = m
             m.cameraPosition = CameraPosition.Builder().target(LatLng(37.577, 36.877)).zoom(11.5).build()
             m.uiSettings.isCompassEnabled = false
+            if (!com.uzaylikafasi.marasulasim.BuildConfig.PUSULA_GIZLI) m.uiSettings.isCompassEnabled = true
             // MapLibre logosu zorunlu değil, kaldırıldı. OpenStreetMap/OpenMapTiles künyesi (i) düğmesinde kalır.
             m.uiSettings.isLogoEnabled = false
             m.setStyle(Style.Builder().fromUri(if (dark) MAP_STYLE_DARK else MAP_STYLE)) { style ->
