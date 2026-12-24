@@ -39,6 +39,16 @@ object Eta {
     /** Gösterilecek kalan süre. */
     fun arrival(source: Int): Int = source.coerceAtLeast(0) + waiting(source)
 
+    /** Sıradaki durak bakılan durak olunca payın kalkma süresi: fark tek yenilemede değil birkaç yenilemede iner. Daha uzunu otobüsü kaçırtabilir. Ölçüm değil, gösterim seçimi. */
+    const val FADE_MILLIS = 60_000L
+
+    /**
+     * Sıradaki durağı bakılan durak olan otobüs. Arada bekleyeceği durak kalmadı; öğrenilmiş sefer sürelerinde de arada
+     * durak yokken gerçek süre kaynağa yakın (tools/eta/tek_aralik.py). Pay [sinceMillis] boyunca azalarak kalkar.
+     */
+    fun arrivalAtNextStop(source: Int, sinceMillis: Long): Int =
+        source.coerceAtLeast(0) + (waiting(source) * (1 - sinceMillis.coerceIn(0, FADE_MILLIS).toDouble() / FADE_MILLIS)).roundToInt()
+
     /** Küçük yukarı sıçramada önceki gösterilen süre korunur; düşüş ve büyük artış (gerçek gecikme) hemen yansır. */
     fun steady(previous: Int?, fresh: Int): Int =
         if (previous != null && fresh > previous && fresh - previous <= JITTER_SECONDS) previous else fresh
@@ -59,8 +69,10 @@ fun sourceSecondsOf(a: Arrival, shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI
  * bağlantı kopunca geri sayım aynı sayıyı görür. `timeToStop` gösterilecek süre olur, kaynağın süresi `sourceTime`da
  * kalır ("en erken" için). Çevrimdışı model yanıtları buradan geçmez: öğrenilen sefer süresi beklemeleri zaten içerir.
  */
-class StopEta(private val shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI, private val clock: () -> Long = System::currentTimeMillis) {
-    private class Shown(val seconds: Int, val at: Long)
+class StopEta(private val shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI, private val nextStopRule: Boolean = BuildConfig.SIRADAKI_DURAK_KURALI,
+              private val clock: () -> Long = System::currentTimeMillis) {
+    /** [nextSince]: sıradaki durağın bakılan durak olduğu ilk an; değilse null. */
+    private class Shown(val seconds: Int, val at: Long, val nextSince: Long?)
     private val shown = ConcurrentHashMap<String, Shown>()
 
     fun apply(stopId: Long, raw: String): String = if (!shared) raw else runCatching {
@@ -75,8 +87,13 @@ class StopEta(private val shared: Boolean = BuildConfig.ORTAK_BEKLEME_PAYI, priv
             val plate = bus.optString("plate")
             val key = if (plate.isBlank()) null else "$stopId|${bus.optString("lineId")}|$plate"
             val previous = key?.let { shown[it] }
-            val seconds = Eta.steady(previous?.seconds, Eta.arrival(source))
-            if (key != null) shown[key] = Shown(seconds, now)
+            // Kaynak sıradaki durağı bir an geri alırsa süre yeniden uzamasın. Süre belirgin uzadıysa otobüs durağı geçmiş,
+            // yeni turu gösteriliyor demektir: pay yeniden eklenir. İlk kez görülen otobüste önceki sayı yok, geçiş de yok.
+            val heading = nextStopRule && (bus.optLong("nextStopId") == stopId ||
+                (previous?.nextSince != null && source <= previous.seconds + Eta.JITTER_SECONDS))
+            val since = if (heading) previous?.let { it.nextSince ?: now } ?: (now - Eta.FADE_MILLIS) else null
+            val seconds = Eta.steady(previous?.seconds, if (since == null) Eta.arrival(source) else Eta.arrivalAtNextStop(source, now - since))
+            if (key != null) shown[key] = Shown(seconds, now, since)
             bus.put("sourceTime", source).put("timeToStop", seconds).put("remaining_time", formatDuration(seconds))
         }
         root.toString()

@@ -41,6 +41,21 @@ class EtaPolicyTest {
         now = 15_000; assertEquals(451, bus(eta.apply(42, raw(315))).seconds) // küçük sıçrama tutulur
         now = 600_000; assertEquals(451, bus(eta.apply(42, raw(300))).seconds) // eski hafıza kullanılmaz
     }
+    @Test fun `waiting is taken away gradually once this is the next stop`() {
+        var now = 0L
+        val eta = StopEta(shared = true, nextStopRule = true) { now }
+        assertEquals(451, bus(eta.apply(42, raw(300))).seconds)
+        now = 15_000; assertEquals(Eta.arrival(285), bus(eta.apply(42, raw(285, nextStopId = 42))).seconds) // aynı pay: sıçrama yok
+        now = 45_000; assertEquals(255 + Math.round(Eta.waiting(255) / 2.0).toInt(), bus(eta.apply(42, raw(255, nextStopId = 42))).seconds)
+        now = 75_000; assertEquals(225, bus(eta.apply(42, raw(225, nextStopId = 41))).seconds) // kaynak geri alsa da uzamaz
+        now = 105_000; assertEquals(Eta.arrival(600), bus(eta.apply(42, raw(600, nextStopId = 7))).seconds) // yeni tur
+    }
+    @Test fun `a bus first seen on its way to this stop has no waiting to take away`() {
+        assertEquals(300, bus(StopEta(shared = true, nextStopRule = true) { 0 }.apply(42, raw(300, nextStopId = 42))).seconds)
+    }
+    @Test fun `next stop switch off keeps the waiting until the stop`() {
+        assertEquals(451, bus(StopEta(shared = true, nextStopRule = false) { 0 }.apply(42, raw(300, nextStopId = 42))).seconds)
+    }
     @Test fun `switch off leaves the answer raw and adds waiting only where 2_1_0 did`() {
         val raw = raw(300)
         assertSame(raw, StopEta(shared = false) { 0 }.apply(42, raw))
