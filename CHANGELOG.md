@@ -10,6 +10,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 - Otobüs sıradaki durak olarak bakılan durağa geliyorsa ya da 1 dakika ve altındaysa pay eklenmez.
 
 ### Harita
+- Haritada Kahramanmaraş dışı görünmez: şehri çevreleyen kutunun dışı düz zemin rengiyle örtülür (lite sürümde zaten altlık harita yok).
 - Harita Kahramanmaraş'ta kalır: il dışına kaydırılamaz ve uzaklaştırılamaz. Konumun il dışındaysa harita oraya gitmez, kısa bir uyarı çıkar.
 - Harita döndürülünce sağ üstte çıkan pusula kaldırıldı; döndürme aynı.
 
