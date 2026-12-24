@@ -41,6 +41,12 @@ class EtaPolicyTest {
         now = 45_000; assertEquals(190, bus(eta.apply(42, raw(190, nextStopId = 41))).seconds) // kaynak geri alsa da uzamaz
         now = 600_000; assertEquals(451, bus(eta.apply(42, raw(300))).seconds) // eski hafıza kullanılmaz
     }
+    @Test fun `waiting returns when the same bus is listed again for its next round`() {
+        var now = 0L
+        val eta = StopEta { now }
+        assertEquals(90, bus(eta.apply(42, raw(90, nextStopId = 42))).seconds)
+        now = 30_000; assertEquals(Eta.arrival(600), bus(eta.apply(42, raw(600, nextStopId = 7))).seconds)
+    }
     @Test fun `unknown time and broken answer are left alone`() {
         assertEquals("yok", StopEta { 0 }.apply(1, "yok"))
         val unknown = JSONObject().put("data", JSONObject().put("buses", JSONArray().put(JSONObject().put("remaining_time", "Kalkış bekleniyor"))))

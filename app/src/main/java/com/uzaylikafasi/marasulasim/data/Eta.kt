@@ -70,8 +70,10 @@ class StopEta(private val clock: () -> Long = System::currentTimeMillis) {
             val plate = bus.optString("plate")
             val key = if (plate.isBlank()) null else "$stopId|${bus.optString("lineId")}|$plate"
             val previous = key?.let { shown[it] }
-            // Kaynak sıradaki durağı bir an geri alırsa süre yeniden uzamasın
-            val last = bus.optLong("nextStopId") == stopId || previous?.nextStopIsTarget == true
+            // Kaynak sıradaki durağı bir an geri alırsa süre yeniden uzamasın. Süre belirgin uzadıysa otobüs durağı
+            // geçmiş, yeni turu gösteriliyor demektir: bekleme payı yeniden eklenir.
+            val last = bus.optLong("nextStopId") == stopId ||
+                (previous?.nextStopIsTarget == true && source <= previous.seconds + Eta.JITTER_SECONDS)
             val seconds = Eta.steady(previous?.seconds, Eta.arrival(source, last))
             if (key != null) shown[key] = Shown(seconds, last, now)
             bus.put("sourceTime", source).put("timeToStop", seconds).put("remaining_time", formatDuration(seconds))
