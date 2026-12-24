@@ -528,6 +528,8 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             style.removeLayer("vehicle-label-$key"); style.removeLayer("vehicles-$key"); style.removeLayer("vehicles-bg-$key"); style.removeLayer("vehicle-dir-$key")
             style.removeSource("route-source-$key"); style.removeSource("stop-source-$key")
             style.removeSource("vehicle-source-$key")
+            // Kaynak silindi: hat yeniden eklenince eski içerik kaydı yeni veriyi "aynı" sayıp atlamasın
+            sourceContents.remove("route-source-$key"); sourceContents.remove("stop-source-$key")
         }
         val stopIndex = mutableMapOf<Long, Stop>()
         val vehicleIndex = mutableMapOf<String, Pair<Line, Vehicle>>()
