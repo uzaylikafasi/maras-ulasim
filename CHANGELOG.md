@@ -13,6 +13,10 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 - Harita Kahramanmaraş'ta kalır: il dışına kaydırılamaz ve uzaklaştırılamaz. Konumun il dışındaysa harita oraya gitmez, kısa bir uyarı çıkar.
 - Harita döndürülünce sağ üstte çıkan pusula kaldırıldı; döndürme aynı.
 
+### Başarım
+- Harita, durak ve güzergâhları yalnız veri ya da ayar değişince yeniden hazırlıyor; duran otobüsler her karede yeniden çizilmiyor.
+- Işık öğrenme ve ayarlardaki çevrimdışı model bilgisi arka planda okunuyor.
+
 ### Düzeltildi
 - Bağlantı kopunca son canlı veriden geri sayım beklemesiz süreyle yapılıyordu; widget ve bildirimde süre birden birkaç dakika kısalabiliyordu.
 - İki yenileme arasında süre 45 saniyeye kadar geri uzuyorsa önceki süre korunur.

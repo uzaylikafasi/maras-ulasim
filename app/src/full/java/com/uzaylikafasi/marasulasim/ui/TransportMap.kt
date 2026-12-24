@@ -214,10 +214,10 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
     var placeClicked: ((String, Coordinate) -> Unit)? = null
     // Ayarlardan gelir: harita menzilinde en az bu kadar alan taranır (boş bölgede otomatik büyür).
     var stopRangeMeters: Double = DEFAULT_STOP_RANGE_METERS.toDouble()
-        set(value) { field = value; map?.style?.let(::updateNearbyStops) }
+        set(value) { if (field != value) { field = value; map?.style?.let(::updateNearbyStops) } }
     // "Tümü" seçiliyken menzil hesaba katılmaz: tek şehrin tüm durakları (küçük yerel katalog) birden gösterilir.
     var showAllStops: Boolean = true
-        set(value) { field = value; map?.style?.let(::updateNearbyStops) }
+        set(value) { if (field != value) { field = value; map?.style?.let(::updateNearbyStops) } }
     private var knownStops = emptyMap<Long, Stop>()
     private var locationOn = false
     private var rendered = emptySet<String>()
@@ -399,22 +399,26 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             return
         }
         // "Tümü": tek şehrin (Maraş) küçük yerel kataloğu zaten tek parça, menzil hesabı gereksiz.
-        val shown = if (showAllStops) stopCatalog else {
+        val json = if (showAllStops) allStopsJson else {
             val center = m.cameraPosition.target ?: return
             val at = Coordinate(center.latitude, center.longitude)
             val bounds = m.projection.visibleRegion.latLngBounds
             val corner = Coordinate(bounds.latitudeNorth, bounds.longitudeEast)
             // Görüş köşesi + kenar payı; boş bölgede menzil en yakın durak bulunana kadar büyür.
             val radius = maxOf(stopRangeMeters, distanceMeters(at, corner) * 1.2)
-            stopsInRange(stopCatalog, at, radius)
+            stopCollection(stopsInRange(stopCatalog, at, radius))
         }
+        style.getSourceAs<GeoJsonSource>(ALL_STOPS)?.let { updateSource(it, ALL_STOPS, json) }
+    }
+    private val allStopsJson by lazy { stopCollection(stopCatalog) }
+    private fun stopCollection(stops: List<Stop>): String {
         val features = JSONArray()
-        shown.forEach { stop ->
+        stops.forEach { stop ->
             features.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("id", stop.id)
                 .put("code", stop.code).put("name", stop.name).put("lat", stop.latitude).put("lng", stop.longitude))
                 .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(stop.longitude, stop.latitude)))))
         }
-        style.getSourceAs<GeoJsonSource>(ALL_STOPS)?.let { updateSource(it, ALL_STOPS, JSONObject().put("type", "FeatureCollection").put("features", features).toString()) }
+        return JSONObject().put("type", "FeatureCollection").put("features", features).toString()
     }
 
     /** Parklar, bahçeler ve ormanlık alanlar yeşil görünür (Positron bunları neredeyse gri çiziyor); koyu stilde koyu yeşil. */
@@ -483,8 +487,10 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             shownBuses.clear()
             targets.values.flatten().forEach { (props, _, to) -> shownBuses[props.optString("vehicle")] = to }
         }
-        val step = { t: Float -> targets.forEach { (id, items) -> style.getSourceAs<GeoJsonSource>(id)?.setGeoJson(busCollection(items, t)) } }
-        if (targets.values.flatten().none { it.second != it.third }) { step(1f); finish(); return }
+        val (moving, still) = targets.entries.partition { (_, items) -> items.any { it.second != it.third } }
+        still.forEach { (id, items) -> style.getSourceAs<GeoJsonSource>(id)?.setGeoJson(busCollection(items, 1f)) }
+        val step = { t: Float -> moving.forEach { (id, items) -> style.getSourceAs<GeoJsonSource>(id)?.setGeoJson(busCollection(items, t)) } }
+        if (moving.isEmpty()) { finish(); return }
         busAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1500; interpolator = android.view.animation.DecelerateInterpolator()
             addUpdateListener { runCatching { step(it.animatedValue as Float) } }
@@ -493,6 +499,24 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             })
             start()
         }
+    }
+
+    /** Bir hattın çizime hazır durak ve güzergâhı; araçlar 5 sn'de bir çizilirken bunlar yeniden hesaplanmaz. */
+    private class LineDrawing(val stopsData: Any?, val shapeData: Any?, val stops: List<Stop>, val stopsJson: String, val shapeJson: String?)
+    private val drawings = mutableMapOf<String, LineDrawing>()
+    private fun drawingOf(key: String, snapshot: LineSnapshot): LineDrawing {
+        val stopsData = snapshot.stops?.data
+        val shapeData = snapshot.shape?.data
+        drawings[key]?.let { if (it.stopsData === stopsData && it.shapeData === shapeData) return it }
+        val stops = runCatching { snapshot.stops?.objectData?.requiredArray("lineStops")?.objects()?.map(::parseStop) }.getOrNull().orEmpty()
+        val shape = runCatching { (shapeData as? JSONObject)?.let { renderedShape(it, stops).toString() } }.getOrNull()
+        val features = JSONArray()
+        stops.filter { it.latitude != null && it.longitude != null }.forEach { stop ->
+            features.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("id", stop.id))
+                .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(stop.longitude, stop.latitude)))))
+        }
+        return LineDrawing(stopsData, shapeData, stops, JSONObject().put("type", "FeatureCollection").put("features", features).toString(), shape)
+            .also { drawings[key] = it }
     }
 
     fun render(snapshots: List<LineSnapshot>, favoritePlates: Set<String>, now: Long = System.currentTimeMillis(), showVehicles: Boolean = true) {
@@ -511,15 +535,16 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
         snapshots.forEach { snapshot ->
             val key = snapshot.line.key.replace(':', '-')
             val color = lineColorFor(snapshot.line.code, codes, appDark)
-            val stops = runCatching { snapshot.stops?.objectData?.requiredArray("lineStops")?.objects()?.map(::parseStop) }.getOrNull().orEmpty()
-            val shape = runCatching { (snapshot.shape?.data as? JSONObject)?.let { renderedShape(it, stops) } }.getOrNull()
+            val drawing = drawingOf(key, snapshot)
+            val stops = drawing.stops
+            val shape = drawing.shapeJson
             // Çizgiyi yol ekseninde tut: kaydırma keskin köşelerde sivrilmelere yol açıyor.
             val offset = 0f
             if (shape != null) {
                 val sourceId = "route-source-$key"
                 val source = style.getSourceAs<GeoJsonSource>(sourceId)
                 if (source == null) {
-                    style.addSource(GeoJsonSource(sourceId, shape.toString()))
+                    style.addSource(GeoJsonSource(sourceId, shape))
                     // Güzergâh durakların altında, haritanın üstünde: beyaz kenarlı kalın çizgi ve yön okları
                     // Duraklar ayrı kaynakta kalır; güzergâh bu noktalara bağlanmaz.
                     val width = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 3f), Expression.stop(16, 8f))
@@ -537,17 +562,12 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
                     val below = if (style.getLayer(ALL_STOPS) != null) ALL_STOPS else null
                     when { firstRoute != null -> style.addLayerBelow(casing, firstRoute); below != null -> style.addLayerBelow(casing, below); else -> style.addLayer(casing) }
                     listOf(route, arrows).forEach { if (below != null) style.addLayerBelow(it, below) else style.addLayer(it) }
-                } else updateSource(source, sourceId, shape.toString())
+                } else updateSource(source, sourceId, shape)
                 style.getLayerAs<LineLayer>("route-$key")?.setProperties(lineColor(color), lineOffset(offset))
                 style.getLayerAs<LineLayer>("route-casing-$key")?.setProperties(lineOffset(offset))
             }
             stops.forEach { stopIndex[it.id] = it }
-            val features = JSONArray()
-            stops.filter { it.latitude != null && it.longitude != null }.forEach { stop ->
-                features.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("id", stop.id))
-                    .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(stop.longitude, stop.latitude)))))
-            }
-            val json = JSONObject().put("type", "FeatureCollection").put("features", features).toString()
+            val json = drawing.stopsJson
             val sourceId = "stop-source-$key"
             val source = style.getSourceAs<GeoJsonSource>(sourceId)
             if (source == null) {
@@ -596,6 +616,7 @@ private class MapHolder(private val context: Context, private val dark: Boolean,
             style.getLayerAs<SymbolLayer>("vehicle-dir-$key")?.setProperties(textColor(color))
         }
         busTargets.keys.retainAll(keys.map { "vehicle-source-$it" }.toSet())
+        drawings.keys.retainAll(keys)
         animateBuses(style)
         fitNewLines(snapshots, keys)
         rendered = keys
