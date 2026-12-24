@@ -15,6 +15,8 @@ val eski = providers.gradleProperty("eski").orNull == "true"
 // Haritasız hafif APK (MapLibre yok, Android 6+): ./gradlew :app:assembleRelease -Plite=true
 val lite = providers.gradleProperty("lite").orNull == "true"
 val eskiTelefon = eski || lite
+// Özellik anahtarları ozellikler.properties'te; komut satırından tek tek (-PADI=false) ya da hepsi (-Pozellikler=false) değişir
+val ozellikler = Properties().apply { rootProject.file("ozellikler.properties").inputStream().use(::load) }
 
 android {
     namespace = "com.uzaylikafasi.marasulasim"
@@ -45,6 +47,10 @@ android {
     defaultConfig {
         buildConfigField("boolean", "ESKI_ANDROID", eski.toString())
         buildConfigField("boolean", "LITE", lite.toString())
+        ozellikler.stringPropertyNames().sorted().forEach { ad ->
+            val deger = providers.gradleProperty(ad).orNull ?: providers.gradleProperty("ozellikler").orNull ?: ozellikler.getProperty(ad)
+            buildConfigField("boolean", ad, (deger.trim() == "true").toString())
+        }
     }
     sourceSets["main"].java.srcDir(if (lite) "src/lite/java" else "src/full/java")
     compileOptions {
