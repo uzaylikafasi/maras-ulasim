@@ -23,8 +23,8 @@ import kotlin.math.tan
  * Telefona kaydedilen Kahramanmaraş haritası: [ServiceArea] kutusu, yakınlaştırma 0-[MAX_ZOOM].
  *
  * OpenFreeMap koşulları (https://openfreemap.org/tos/, 19 Aralık 2026): indirme başına en çok 3.000 karo ve 50 MB,
- * MapLibre'nin kendi indiricisi, uygulamayı tanıtan User-Agent ve indirmeyi KULLANICININ başlatması. Bu yüzden uygulama
- * kendiliğinden indirmez. 13'e kadar 1.853 karo; 14 ile 7.123 karo olur ve sınırı aşar. Daha yakında 13'ün karosu büyütülür.
+ * MapLibre'nin kendi indiricisi ve uygulamayı tanıtan User-Agent. "Kullanıcı başlatır" sözü birden çok parçalı büyük
+ * indirmeler için yazılmış; tek parçanın kendiliğinden inmesi açıkça yazmıyor (kapatmak için CEVRIMDISI_OTOMATIK). 13'e kadar 1.853 karo; 14 ile 7.123 karo olur ve sınırı aşar. Daha yakında 13'ün karosu büyütülür.
  */
 object MarasRegion {
     const val TILE_HOST = "https://tiles.openfreemap.org"

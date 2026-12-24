@@ -10,6 +10,7 @@ object OfflineMap {
     const val available = false
     val state: StateFlow<RegionState> = MutableStateFlow(RegionState())
     fun load(context: Context) = Unit
+    fun autoOnce(context: Context) = Unit
     fun download(context: Context) = Unit
     fun delete(context: Context) = Unit
 }

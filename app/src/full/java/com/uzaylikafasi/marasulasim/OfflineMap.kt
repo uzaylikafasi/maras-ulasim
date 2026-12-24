@@ -17,7 +17,8 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Kahramanmaraş haritasını MapLibre'nin çevrimdışı bölge indirmesiyle telefona kaydeder (sınırlar: [MarasRegion]).
- * Kullanıcı bir kez başlatır; iş ölçüsüz Wi-Fi bekler, yarım kalırsa kaldığı yerden sürer, bitince yeniden inmez.
+ * İlk açılışta kendiliğinden ([autoOnce]) ya da Ayarlar'dan başlar; iş ölçüsüz Wi-Fi bekler, yarım kalırsa kaldığı yerden
+ * sürer, bitince yeniden inmez.
  */
 object OfflineMap {
     const val available = BuildConfig.CEVRIMDISI_MARAS
@@ -48,6 +49,16 @@ object OfflineMap {
         if (finished(c) > 0) scope.launch {
             runCatching { if (find(manager(c)) == null) { prefs(c).edit().clear().apply(); _state.value = RegionState() } }
         }
+    }
+
+    /** Kurulumdan sonra yalnız bir kez kendiliğinden başlatır; kullanıcı vazgeçer ya da silerse yeniden başlatmaz. */
+    fun autoOnce(context: Context) {
+        if (!available || !BuildConfig.CEVRIMDISI_OTOMATIK) return
+        // Ayrı dosya: indirme kaydı silinince bu işaret kalmalı
+        val once = context.applicationContext.getSharedPreferences("cevrimdisi-harita-otomatik", Context.MODE_PRIVATE)
+        if (once.getBoolean("basladi", false)) return
+        download(context)
+        once.edit().putBoolean("basladi", true).apply()
     }
 
     fun download(context: Context) {

@@ -14,7 +14,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 ### Harita
 - İnternet varken bütün harita serbest; açılış yine Kahramanmaraş'ta.
 - İnternet yokken harita Kahramanmaraş'la sınırlanır: ilin dışı düz zemin rengiyle örtülür, dışarı kaydırılamaz ve uzaklaştırılamaz (lite sürümde altlık harita yok).
-- Ayarlar > Çevrimdışı Maraş haritası: bir dokunuşla telefona iner (tarifesiz Wi-Fi beklenir, yarım kalırsa sürer), internet yokken kullanılır, istenince silinir.
+- Ayarlar > Çevrimdışı Maraş haritası: ilk açılışta kendiliğinden telefona iner (yaklaşık 25 MB; tarifesiz Wi-Fi beklenir, yarım kalırsa sürer), internet yokken kullanılır. Vazgeçilir ya da silinirse yeniden inmez, istenince aynı yerden başlatılır.
 - Harita döndürülünce sağ üstte çıkan pusula kaldırıldı; döndürme aynı.
 
 ### Başarım

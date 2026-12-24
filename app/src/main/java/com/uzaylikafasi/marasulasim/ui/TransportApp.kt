@@ -1261,7 +1261,7 @@ private fun SettingSwitch(icon: ImageVector, title: String, subtitle: String, ch
         Switch(checked = checked, onCheckedChange = null)
     }
 }
-/** Çevrimdışı Maraş haritası: durum, boyut ve tek düğme. İndirmeyi kullanıcı başlatır (karo sunucusunun koşulu, bkz. MarasRegion). */
+/** Çevrimdışı Maraş haritası: durum, boyut ve tek düğme (indir, vazgeç, sil). */
 @Composable
 private fun OfflineMapRow() {
     val context = LocalContext.current
