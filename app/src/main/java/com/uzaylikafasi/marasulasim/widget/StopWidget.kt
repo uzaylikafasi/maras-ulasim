@@ -32,6 +32,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.uzaylikafasi.marasulasim.R
 import com.uzaylikafasi.marasulasim.TransportApplication
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 
 /**
  * Durak widget'ı: seçilen durağa yaklaşan otobüsler. Boyuta göre: dar (sıradaki otobüs), orta (3 otobüs), büyük (6 otobüs).
@@ -72,12 +73,12 @@ class StopWidget : GlanceAppWidget() {
                     if (first != null && !stale) {
                         LineBadge(first.first.code, big = true)
                         Column(GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
-                            Text(name, style = TextStyle(color = W.muted, fontSize = 11.sp), maxLines = 1)
-                            Minutes(first.second, first.first.remaining, entry!!.estimate)
+                            Text(VeriYasi.narrowName(name, W.clock(VeriYasi.clockOf(entry!!))), style = TextStyle(color = W.muted, fontSize = 11.sp), maxLines = 1)
+                            Minutes(first.second, first.first.remaining, entry.estimate)
                         }
                     } else Column(GlanceModifier.defaultWeight()) {
                         Text(name, style = TextStyle(color = W.text, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                        Text(if (entry == null) "Yükleniyor" else if (stale) "Veri eski · ${W.clock(entry.fetchedAt)}" else "Yaklaşan otobüs yok",
+                        Text(if (entry == null) "Yükleniyor" else if (stale) "Veri eski · ${W.clock(VeriYasi.clockOf(entry))}" else "Yaklaşan otobüs yok",
                             style = TextStyle(color = W.muted, fontSize = 12.sp), maxLines = 1)
                     }
                     RefreshButton(widgetId)
@@ -98,7 +99,7 @@ class StopWidget : GlanceAppWidget() {
             val rows = if (size.height >= LARGE.height) 6 else if (size.height >= 150.dp) 4 else 3
             when {
                 entry == null -> Message("Yükleniyor")
-                stale -> Message("Veri eski", "Son veri ${W.clock(entry.fetchedAt)}. Yenilemek için dokun.")
+                stale -> Message("Veri eski", "Son veri ${W.clock(VeriYasi.clockOf(entry))}. Yenilemek için dokun.")
                 upcoming.isEmpty() -> Message("Şu an yaklaşan otobüs yok")
                 else -> upcoming.take(rows).forEachIndexed { i, (a, s) ->
                     if (i > 0) Gap(h = 4)

@@ -270,7 +270,8 @@ class TransportViewModel(application: Application) : AndroidViewModel(applicatio
     fun prepareNearby() { extraJob?.cancel(); _extra.value = LoadState(true) }
     fun nearbyFailure(message: String) { _extra.value = LoadState(error = message) }
     suspend fun watchStop(stop: Stop) {
-        delay(30_000)
+        // Uygulama arka plandan dönünce ekranda kalan eski süre 30 sn beklemeden yenilenir
+        if (_detail.value.result?.let { VeriYasi.waitedOnScreen(it, java.time.Instant.now()) } != true) delay(30_000)
         while (currentCoroutineContext().isActive) {
             _detail.value = loadStop(stop)
             pause(pollMillis(30_000))

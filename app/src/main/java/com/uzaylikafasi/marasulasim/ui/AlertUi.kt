@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uzaylikafasi.marasulasim.*
 import com.uzaylikafasi.marasulasim.data.Arrival
 import com.uzaylikafasi.marasulasim.data.Stop
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 
 @Composable
 fun ArrivalAlertDialog(stop: Stop, arrival: Arrival, onDismiss: () -> Unit) {
@@ -67,7 +68,7 @@ fun TrackingSheet(onDismiss: () -> Unit, onView: (ArrivalAlert) -> Unit, onRemin
                 Panel(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("${item.arrival.code} · ${item.arrival.plate}")
                     Text("${item.stop.name} · ${item.minutes} dk kala")
-                    Text(item.status + if(item.notified) " · Uyarı gönderildi" else "")
+                    Text(VeriYasi.trackingStatus(item, System.currentTimeMillis()) + if(item.notified) " · Uyarı gönderildi" else "")
                     if(item.progressAt>0 && item.upcomingStops.isNotEmpty()) {
                         Text("Kaynağa göre son geçilen: "+item.previousStops.joinToString(" → ").ifBlank { "Hat başlangıcı" },style=MaterialTheme.typography.bodySmall)
                         Text("Sıradaki duraklar: "+item.upcomingStops.joinToString(" → "),style=MaterialTheme.typography.bodySmall)
