@@ -4,6 +4,15 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/). Sürümler 
 
 ## [Yayınlanmadı]
 
+### Değişti
+- Durak ve kırmızı ışık beklemesi için eklenen pay artık her yerde aynı: durak ekranı, otobüs ayrıntısı, otobüs ekleme, takip kartı, varış uyarıları, widget'lar ve sabit durak bildirimi aynı süreyi gösterir. Pay 2.1.0'da ölçülen düzeltmedir, üstüne ikinci kez eklenmez.
+- Varış uyarıları artık ekrandaki süreye göre çalışır (önceden kaynağın beklemesiz süresine göre, genelde erken). Takip kartında en erken süre de yazar.
+- Otobüs sıradaki durak olarak bakılan durağa geliyorsa ya da 1 dakika ve altındaysa pay eklenmez.
+
+### Düzeltildi
+- Bağlantı kopunca son canlı veriden geri sayım beklemesiz süreyle yapılıyordu; widget ve bildirimde süre birden birkaç dakika kısalabiliyordu.
+- İki yenileme arasında süre 45 saniyeye kadar geri uzuyorsa önceki süre korunur.
+
 ## [2.1.0] - 2026-12-08
 
 ### Eklendi

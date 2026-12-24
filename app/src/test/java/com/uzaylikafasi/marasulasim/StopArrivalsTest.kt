@@ -30,8 +30,8 @@ class StopArrivalsTest {
         var now = 1_000_000L
         val cache = StopArrivals({ result(300) }, null, clock = { now })
         val e = cache.get(1)
-        assertEquals(Eta.corrected(300), e.upcoming(now).single().second) // canlı süre düzeltilmiş gösterilir
-        assertEquals(Eta.corrected(300) - 120, e.upcoming(now + 120_000).single().second)
+        assertEquals(300, e.upcoming(now).single().second) // süre depodan hazır gelir, burada yeniden pay eklenmez
+        assertEquals(300 - 120, e.upcoming(now + 120_000).single().second)
         assertTrue(e.upcoming(now + 600_000).isEmpty())
     }
 

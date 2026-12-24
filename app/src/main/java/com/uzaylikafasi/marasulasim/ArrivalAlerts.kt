@@ -32,7 +32,7 @@ fun parseAlert(o: JSONObject) = ArrivalAlert(o.getString("id"),parseStop(o.getJS
     o.array("previousStops").texts(),o.array("upcomingStops").texts(),o.optLong("progressAt"),o.optLong("checkedAt"))
 
 data class AlertDecision(val alert: ArrivalAlert, val notify: Boolean = false)
-/** Yalnız taze kaynak ETA'sı eşik aşımını tetikler; bilinmeyen süre sıfır sayılmaz. */
+/** Yalnız taze canlı ETA (bekleme payıyla, bkz. StopEta) eşik aşımını tetikler; bilinmeyen süre sıfır sayılmaz. */
 fun evaluateAlert(alert: ArrivalAlert, arrivals: List<Arrival>?, now: Long): AlertDecision {
     if (!alert.active) return AlertDecision(alert)
     if (now - alert.createdAt >= ALERT_LIFETIME_MS || now < alert.createdAt) return AlertDecision(alert.copy(active=false,status="Takip süresi doldu"))
@@ -49,7 +49,8 @@ fun evaluateAlert(alert: ArrivalAlert, arrivals: List<Arrival>?, now: Long): Ale
     if (seconds != null && seconds <= 0) return AlertDecision(alert.copy(active=false,status="Otobüs durağa ulaştı"))
     val notify = seconds != null && seconds <= alert.minutes * 60 && !alert.notified
     return AlertDecision(alert.copy(missing=0,notified=alert.notified || notify,
-        status=seconds?.let { "Kaynak tahmini: ${formatDuration(it)}" } ?: "Varış süresi bilinmiyor"),notify)
+        status=seconds?.let { s -> "Tahmini varış: ${formatDuration(s)}" +
+            found.sourceSeconds?.takeIf { s - it >= 60 }?.let { " (en erken ${formatDuration(it)})" }.orEmpty() } ?: "Varış süresi bilinmiyor"),notify)
 }
 
 fun trackingText(item: ArrivalAlert): String = buildString {

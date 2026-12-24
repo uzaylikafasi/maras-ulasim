@@ -40,7 +40,7 @@ fun ArrivalAlertDialog(stop: Stop, arrival: Arrival, onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest=onDismiss,title={ Text("Varış uyarısı") },text={ Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text("${arrival.code} · ${arrival.plate}\n${stop.name}")
         OutlinedTextField(value=minutes,onValueChange={ minutes=it.filter(Char::isDigit).take(2) },label={ Text("Kaç dakika kala? (1–60)") },singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
-        Text("Kaynak tahmini bu süreye indiğinde bir kez bildirilir. Süre bilinmiyorsa beklenir. Takip en çok 2 saat sürer; Bildirimler > Takip'ten kaldırabilirsin.")
+        Text("Tahmini varış bu süreye indiğinde bir kez bildirilir. Süre bilinmiyorsa beklenir. Takip en çok 2 saat sürer; Bildirimler > Takip'ten kaldırabilirsin.")
         error?.let { Text(it,color=MaterialTheme.colorScheme.error)
             TextButton(onClick={ openNotificationSettings(context) }) { Text("Bildirim ayarları") }
         }

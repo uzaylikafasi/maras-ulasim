@@ -20,7 +20,7 @@ class StopArrivals(
 ) {
     data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean) {
         /** [now] anında kalan saniye: kaynak süresinden, yanıt alındığından beri geçen süre düşülür. */
-        fun remaining(a: Arrival, now: Long): Int? = displaySeconds(a, estimate)?.let { it - ((now - fetchedAt) / 1000).toInt() }
+        fun remaining(a: Arrival, now: Long): Int? = secondsOf(a)?.let { it - ((now - fetchedAt) / 1000).toInt() }
         /** Sıradaki otobüsler, geçmiş olanlar atılmış, en yakın önce. */
         fun upcoming(now: Long): List<Pair<Arrival, Int?>> = arrivals.map { it to remaining(it, now) }
             .filter { (_, s) -> s == null || s > -30 }.sortedBy { (_, s) -> s ?: Int.MAX_VALUE }
@@ -51,7 +51,8 @@ class StopArrivals(
         val list = JSONArray()
         e.arrivals.forEach { a ->
             list.put(JSONObject().put("busCode", a.code).put("plate", a.plate).put("remaining_time", a.remaining).put("nextStopName", a.nextStop)
-                .put("busName", a.name).put("directionName", a.direction).put("lineId", a.lineId).apply { a.seconds?.let { put("timeToStop", it) } })
+                .put("busName", a.name).put("directionName", a.direction).put("lineId", a.lineId).put("nextStopId", a.nextStopId)
+                .apply { a.seconds?.let { put("timeToStop", it) }; a.sourceSeconds?.let { put("sourceTime", it) } })
         }
         val tmp = File(f.path + ".tmp")
         tmp.writeText(JSONObject().put("fetchedAt", e.fetchedAt).put("buses", list).toString())

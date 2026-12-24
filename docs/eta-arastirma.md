@@ -59,3 +59,13 @@ Durak bazında da tutarlı (her durakta MAE 41–84 sn). Seçilen tablo kaynak s
 Kalan risk: düzeltilmiş süre her dört tahminden birinde gerçek varıştan bir dakikadan fazla geç. Bu yüzden otobüs ayrıntısında kaynağın süresi "en erken" diye ayrıca gösteriliyor (kaynak neredeyse hiç geç kalmıyor) ve varış uyarıları düzeltilmemiş kaynak süresiyle çalışıyor. Ölçüm tek öğleden sonra ve merkez duraklarda yapıldı; sabah/akşam yoğunluğu ve dış mahalle hatları için tablo yeniden ölçülmeli.
 
 Kaldırılanlar: deneysel "durak payı", "kırmızı ışık payı" ve "kaynak süresi" ayarları. Ölçülen düzeltme bunların yerine geçti; ayrıca açılıp kapanan üç anahtar yerine tek, varsayılan davranış var.
+
+## Bekleme payının tek yerde uygulanması — Aralık 2026
+
+Ölçülen düzeltme durak ve ışık beklemesinin toplamıdır. Bu yüzden ayrıca durak başına 15 sn ya da ışık başına 20 sn eklenmez: aynı bekleme iki kez sayılır. İlk ölçümde sayaçlı yöntem (15 sn + 20 sn) ham kaynağın hatasını 227 sn'den ancak 151 sn'ye indirmişti; oran tablosu ikinci ölçümde 130 sn'den 70 sn'ye indirdi (iki ölçüm farklı günlerde, doğrudan yan yana karşılaştırılmadı).
+
+Hesap artık canlı durak yanıtı alınır alınmaz uygulanır (`data/Eta.kt`, `StopEta`); ekran, takip, uyarı, widget, sabit bildirim ve bağlantısız geri sayım aynı sayıyı kullanır. Varış uyarıları da buna bağlandı; yukarıdaki "uyarılar düzeltilmemiş süreyle çalışır" kararının yerini aldı. Uyarı kaçırma riski buna göre artar (her dört tahminden biri 1 dk'dan fazla geç kalabiliyor); takip kartı bu yüzden en erken süreyi de gösterir.
+
+Ölçülmemiş sınır kuralları: sıradaki durak bakılan duraksa ve kalan süre 60 sn ve altındaysa pay yok; pay en çok 10 dakika; 45 sn'ye kadar geri sıçrama gösterilmez. Bunlar telefonda ve gerçek varışlarla doğrulanmalı.
+
+Cihazda öğrenilen ışıklar (`data/TrafficLights.kt`) toplanmaya devam ediyor ama hesapta kullanılmıyor. Hat bazında yeniden ölçüm yapılırsa girdi olabilir.

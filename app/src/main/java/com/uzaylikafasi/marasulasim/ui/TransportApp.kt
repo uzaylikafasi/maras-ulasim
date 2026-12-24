@@ -245,12 +245,12 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                         else if (arrivals.isEmpty()) EmptyHint(Icons.Outlined.Schedule, "Şu an yaklaşan otobüs görünmüyor", "Biraz sonra yenile.")
                         // Otobüse dokununca (ayarlardan açıksa) haritada yalnız o otobüs izlenir
                         val track: ((Arrival) -> Unit)? = if (settings.trackOnTap) { a -> vm.track(a, stop); tab = 0; openedStop = null; vm.clearDetail() } else null
-                        // Düzeltilmiş süreyle sırala (Eta): en erken gelen üstte
-                        val rows = arrivals.sortedBy { displaySeconds(it, result.offline) ?: Int.MAX_VALUE }
+                        // Bekleme payı eklenmiş süreyle sırala (Eta): en erken gelen üstte
+                        val rows = arrivals.sortedBy { secondsOf(it) ?: Int.MAX_VALUE }
                         // Kalabalık duraklarda ilk 3 otobüs; gerisi "Tümünü göster" ile açılır
                         val shown = if (showAllArrivals) rows else rows.take(3)
                         shown.forEachIndexed { index, arrival -> AnimatedListItem(index) {
-                            ArrivalCard(arrival, result.offline, result.offline || result.stale, if (result.offline) "tahmin" else "son veri",
+                            ArrivalCard(arrival, result.offline || result.stale, if (result.offline) "tahmin" else "son veri",
                                 { if (settings.trackOnTap && arrival.plate.isNotBlank()) track?.invoke(arrival) else openedArrival = stop to arrival })
                         } }
                         if (rows.size > 3) TextButton(onClick = { showAllArrivals = !showAllArrivals }, modifier = Modifier.fillMaxWidth()) {
@@ -269,7 +269,6 @@ fun TransportApp(vm: TransportViewModel, onNearby: () -> Unit, onLocate: ((Doubl
                 ?: settings.lines.firstOrNull { it.id.toString() == arrival.lineId && it.code == arrival.code }
             BusSheet(arrival.code, arrival.plate, arrival.direction.ifBlank { line?.directionName.orEmpty() }, arrival.name.ifBlank { line?.name.orEmpty() },
                 stop = stop, arrival = arrival, nextStop = arrival.nextStop, speed = null, estimate = detail.result?.let { it.offline || it.stale } == true,
-                offlineEstimate = detail.result?.offline == true,
                 favoritePlate = arrival.plate in settings.plates, onDismiss = { openedArrival = null },
                 onTrack = { vm.track(arrival, stop); tab = 0; openedStop = null; openedArrival = null; vm.clearDetail() },
                 onAlert = if (arrival.plate.isNotBlank() && arrival.lineId.toLongOrNull() != null) ({ alertSelection = stop to arrival; openedArrival = null }) else null,
@@ -610,7 +609,7 @@ private fun LineBadgeButton(code: String, favorite: Boolean = false, onLongClick
 }
 
 @Composable
-private fun ArrivalCard(arrival: Arrival, offline: Boolean = false, estimate: Boolean = false, estimateLabel: String = "tahmin", onClick: (() -> Unit)? = null) {
+private fun ArrivalCard(arrival: Arrival, estimate: Boolean = false, estimateLabel: String = "tahmin", onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(20.dp)
     Surface(shape = shape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(shape).clickable(onClickLabel = "Otobüs bilgileri", onClick = onClick) else Modifier)) {
@@ -629,15 +628,15 @@ private fun ArrivalCard(arrival: Arrival, offline: Boolean = false, estimate: Bo
                 if (arrival.nextStop.isNotBlank() && arrival.nextStop != heading) Text("Sonraki durak: ${arrival.nextStop}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ArrivalTime(arrival, offline, estimate, estimateLabel)
+            ArrivalTime(arrival, estimate, estimateLabel)
         }
     }
 }
 
-/** Sağda büyük dakika (düzeltilmiş, bkz. Eta); altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
+/** Sağda büyük dakika (bekleme payı eklenmiş, bkz. Eta); altında verinin türü: canlı (yeşil nokta) ya da tahmin (mor). */
 @Composable
-private fun ArrivalTime(arrival: Arrival, offline: Boolean, estimate: Boolean, estimateLabel: String = "tahmin") {
-    val total = displaySeconds(arrival, offline)
+private fun ArrivalTime(arrival: Arrival, estimate: Boolean, estimateLabel: String = "tahmin") {
+    val total = secondsOf(arrival)
     val dark = LocalDark.current
     val tone = if (estimate) (if (dark) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
     Column(horizontalAlignment = Alignment.End) {
@@ -665,7 +664,7 @@ private fun ArrivalTime(arrival: Arrival, offline: Boolean, estimate: Boolean, e
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BusSheet(code: String, plate: String, direction: String, lineName: String, stop: Stop?, arrival: Arrival?, nextStop: String,
-                     speed: Double?, estimate: Boolean, offlineEstimate: Boolean = false, favoritePlate: Boolean, onDismiss: () -> Unit, onTrack: (() -> Unit)?,
+                     speed: Double?, estimate: Boolean, favoritePlate: Boolean, onDismiss: () -> Unit, onTrack: (() -> Unit)?,
                      onAlert: (() -> Unit)?, onFavoritePlate: (() -> Unit)?, onLine: (() -> Unit)?) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -682,8 +681,8 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Kapat") }
             }
-            val source = arrival?.let(::secondsOf)
-            val seconds = arrival?.let { displaySeconds(it, offlineEstimate) }
+            val source = arrival?.sourceSeconds
+            val seconds = arrival?.let(::secondsOf)
             if (stop != null && arrival != null) Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -691,7 +690,7 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                         Text(listOfNotNull("durağa", arrival.distance.takeIf { it.isNotBlank() }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Kaynak süresi neredeyse hiç geç kalmaz: en erken bu kadar sürede gelebilir
-                        if (!offlineEstimate && source != null && seconds != null && (seconds - source) >= 60)
+                        if (!estimate && source != null && seconds != null && (seconds - source) >= 60)
                             Text("En erken ${(source + 30) / 60} dk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val tone = if (estimate) (if (LocalDark.current) Ink.EstimateN else Ink.Estimate) else MaterialTheme.colorScheme.onSurface
@@ -728,7 +727,7 @@ private fun BusSheet(code: String, plate: String, direction: String, lineName: S
                 onFavoritePlate?.let { QuickAction(if (favoritePlate) Icons.Outlined.Star else Icons.Outlined.StarOutline, if (favoritePlate) "Favoride" else "Plaka", Modifier.weight(1f), favoritePlate, it) }
                 onLine?.let { QuickAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Duraklar", Modifier.weight(1f), onClick = it) }
             }
-            if (arrival != null) Text(if (estimate) "Bağlantı yok; süre son veriden ya da tarifeden." else "Süre kaynağın canlı tahmini.",
+            if (arrival != null) Text(if (estimate) "Bağlantı yok; süre son veriden ya da tarifeden." else "Canlı tahmin; durak ve ışık beklemesi için pay eklenmiş.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
