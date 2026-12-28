@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.uzaylikafasi.marasulasim.data.Arrival
 import com.uzaylikafasi.marasulasim.data.Stop
 import com.uzaylikafasi.marasulasim.data.StopArrivals
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 import kotlinx.coroutines.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -124,7 +125,7 @@ class StopPinService : Service() {
             val now = System.currentTimeMillis()
             if (StopPin.pinned(this) == null) break
             val lines = entry?.let { stopPinLines(it.upcoming(now)) }.orEmpty()
-            manager.notify(StopPin.NOTIFICATION_ID, build(stop, lines, entry?.fetchedAt, entry, entry?.estimate == true, offline, noData = entry == null))
+            manager.notify(StopPin.NOTIFICATION_ID, build(stop, lines, entry?.let { VeriYasi.clockOf(it) }, entry, entry?.estimate == true, offline, noData = entry == null))
             // Aynı durağı gösteren widget'lar da bu veriyle güncellenir (ayrı istek yok).
             runCatching { com.uzaylikafasi.marasulasim.widget.WidgetRefresh.showStop(this, stop.id) }
             val left = STOP_PIN_LIFETIME_MS - (now - StopPin.startedAt(this))

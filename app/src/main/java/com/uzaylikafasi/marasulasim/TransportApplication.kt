@@ -36,6 +36,8 @@ class TransportApplication : Application() {
         Reminders.list(this).forEach { Reminders.schedule(this, it) }
         // Tahmin modeli günde bir kez, bağlantı varken güncellenir (küçük dosya).
         OfflineModelWorker.schedule(this)
+        // İl haritası ilk açılışta bir kez sıraya girer; tarifesiz Wi-Fi'da iner.
+        OfflineMap.autoOnce(this)
         com.uzaylikafasi.marasulasim.data.StopCatalog.preload(this)
     }
 }

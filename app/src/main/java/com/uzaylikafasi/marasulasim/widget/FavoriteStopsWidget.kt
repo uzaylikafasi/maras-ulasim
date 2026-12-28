@@ -24,6 +24,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.uzaylikafasi.marasulasim.R
 import com.uzaylikafasi.marasulasim.TransportApplication
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 import kotlinx.coroutines.flow.first
 
 /** Favori duraklar: her durak için sıradaki iki otobüs. Durak listesi uygulamadaki favorilerden gelir. */
@@ -41,6 +42,9 @@ class FavoriteStopsWidget : GlanceAppWidget() {
             Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(12.dp)) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Favori duraklar", GlanceModifier.defaultWeight(), style = TextStyle(color = W.text, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    // Satırlarda saat yok: gösterilen en eski verinin saati başlıkta
+                    if (com.uzaylikafasi.marasulasim.BuildConfig.VERI_YASI) shown.mapNotNull { app.arrivals.peek(it.id) }.minOfOrNull { VeriYasi.clockOf(it) }
+                        ?.let { Text(W.clock(it), style = TextStyle(color = W.muted, fontSize = 11.sp)) }
                     RefreshButton(widgetId)
                 }
                 Gap(h = 6)
@@ -57,7 +61,7 @@ class FavoriteStopsWidget : GlanceAppWidget() {
                         Text(stop.name, GlanceModifier.defaultWeight(), style = TextStyle(color = W.text, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                         when {
                             entry == null -> Text("…", style = TextStyle(color = W.muted, fontSize = 13.sp))
-                            stale -> Text(W.clock(entry.fetchedAt), style = TextStyle(color = W.warn, fontSize = 12.sp))
+                            stale -> Text(W.clock(VeriYasi.clockOf(entry)), style = TextStyle(color = W.warn, fontSize = 12.sp))
                             next.isEmpty() -> Text("otobüs yok", style = TextStyle(color = W.muted, fontSize = 12.sp))
                             else -> next.forEach { (a, s) ->
                                 Gap(w = 6); LineBadge(a.code); Gap(w = 4); Minutes(s, a.remaining, entry.estimate)

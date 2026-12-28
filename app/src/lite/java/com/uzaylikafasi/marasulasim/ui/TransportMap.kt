@@ -52,7 +52,7 @@ private fun colorOf(hex: String) = Color(android.graphics.Color.parseColor(hex))
 @Composable
 fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Set<String>, showVehicles: Boolean, locate: Pair<Long, Coordinate>?, modifier: Modifier = Modifier,
                  stopRangeMeters: Int = DEFAULT_STOP_RANGE_METERS, showAllStops: Boolean = true, dark: Boolean = false, appDark: Boolean = false,
-                 follow: Pair<Coordinate, Stop>? = null, onStopClick: (Stop) -> Unit, onVehicleClick: (Line, Vehicle) -> Unit, onPlaceClick: (String, Coordinate) -> Unit, onError: (String?) -> Unit) {
+                 follow: Pair<Coordinate, Stop>? = null, offline: Boolean = false, onStopClick: (Stop) -> Unit, onVehicleClick: (Line, Vehicle) -> Unit, onPlaceClick: (String, Coordinate) -> Unit, onError: (String?) -> Unit) {
     val owner = LocalLifecycleOwner.current
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -92,6 +92,10 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
         if (focus == null && follow == null) show(lines.flatMap { l -> l.stops.mapNotNull { it.at } })
     }
     LaunchedEffect(locate, hasSize) { locate?.let { (_, at) -> userAt = at; show(listOf(at), 40_000.0) } }
+    // İnternet gidince ekran il dışındaysa hemen ilk görünüme dönülür (dokunmayı beklemeden)
+    LaunchedEffect(offline) {
+        if (offline) com.uzaylikafasi.marasulasim.data.MarasRegion.cameraWhenOffline(Coordinate(cy, cx / LON_SCALE))?.let { cx = it.longitude * LON_SCALE; cy = it.latitude }
+    }
     LaunchedEffect(focus, hasSize) { focus?.at?.let { show(listOf(it), 40_000.0) } }
     LaunchedEffect(follow, hasSize) { follow?.let { (at, stop) -> show(listOfNotNull(at, stop.at), 40_000.0) } }
 
@@ -105,6 +109,7 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
     val stopClick by rememberUpdatedState(onStopClick)
     val vehicleClick by rememberUpdatedState(onVehicleClick)
     val plates by rememberUpdatedState(favoritePlates)
+    val limited by rememberUpdatedState(offline)
 
     fun toScreen(at: Coordinate) = Offset(
         ((at.longitude * LON_SCALE - cx) * scale + size.width / 2).toFloat(),
@@ -120,6 +125,11 @@ fun TransportMap(snapshots: List<LineSnapshot>, focus: Stop?, favoritePlates: Se
                     scale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
                     cx = wx - (centroid.x + pan.x - size.width / 2) / scale
                     cy = wy + (centroid.y + pan.y - size.height / 2) / scale
+                    // İnternet yokken ekran ortası Kahramanmaraş'tan çıkamaz
+                    if (limited) {
+                        cx = cx.coerceIn(ServiceArea.MIN_LONGITUDE * LON_SCALE, ServiceArea.MAX_LONGITUDE * LON_SCALE)
+                        cy = cy.coerceIn(ServiceArea.MIN_LATITUDE, ServiceArea.MAX_LATITUDE)
+                    }
                 }
             }
             .pointerInput(Unit) {

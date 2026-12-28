@@ -37,6 +37,7 @@ object LastLive {
             if (seconds == null) { kept.put(bus); continue }
             val left = seconds - elapsed.toInt()
             if (left < -60) continue
+            bus.remove("sourceTime")
             bus.put("timeToStop", left.coerceAtLeast(0)).put("remaining_time", formatDuration(left.coerceAtLeast(0)))
             kept.put(bus)
         }

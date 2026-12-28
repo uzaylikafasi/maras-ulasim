@@ -157,6 +157,7 @@ surumler/      Raspberry Pi'de derlenmiş APK'lar
 ./gradlew :app:testDebugUnitTest    # birim testleri
 ./gradlew :app:assembleRelease -Peski=true   # Android 6.0+ için ayrı APK (minSdk 23)
 ./gradlew :app:assembleRelease -Plite=true   # Haritasız hafif APK (MapLibre yok, minSdk 23)
+./gradlew :app:assembleDebug -PPUSULA_GIZLI=false   # Bir özelliği kapatarak derle; liste: ozellikler.properties
 ```
 
 <details>

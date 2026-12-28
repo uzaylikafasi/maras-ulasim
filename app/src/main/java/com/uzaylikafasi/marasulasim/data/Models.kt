@@ -21,8 +21,10 @@ data class Coordinate(val latitude: Double, val longitude: Double)
 data class Vehicle(val plate: String, val coordinate: Coordinate, val nextStop: String, val angle: Double? = null,
                    val previousStopId: Long? = null, val nextStopId: Long? = null, val speed: Double? = null)
 data class Arrival(val code: String, val plate: String, val remaining: String, val nextStop: String, val distance: String = "",
-                   val name: String = "", val direction: String = "", val state: String = "", val seconds: Int? = null, val lineId: String = "", val nextStopId: Long = 0)
-/** Ölçülmemiş durak payı; kullanıcı seçerse kaynak tahmine eklenir. */
+                   val name: String = "", val direction: String = "", val state: String = "", val seconds: Int? = null, val lineId: String = "", val nextStopId: Long = 0,
+                   /** Kaynağın bekleme payı eklenmemiş süresi (bkz. [Eta]); yalnız canlı yanıtta. */
+                   val sourceSeconds: Int? = null)
+/** Kalan süre (sn). Durak varışlarında bekleme payı [StopEta] ile zaten eklenmiştir. */
 fun secondsOf(a: Arrival): Int? = a.seconds?.takeIf { it >= 0 } ?: Regex("""(?:(\d+)\s*(?:dk|dakika))?\s*(?:(\d+)\s*(?:sn|saniye))?""").matchEntire(a.remaining.trim())?.let { m ->
     val dk = m.groupValues[1].ifBlank { "0" }.toLongOrNull() ?: return@let null
     val sn = m.groupValues[2].ifBlank { "0" }.toLongOrNull() ?: return@let null
@@ -53,7 +55,8 @@ fun parseArrivals(a: JSONArray): List<Arrival> = a.objects().map { o ->
         o.optString("remaining_time").takeIf { it.isNotBlank() && it != "null" } ?: "Süre belirtilmedi",
         o.optString("nextStopName"), o.optString("remaining_distance").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
         o.optString("busName"), o.optString("directionName"), o.optString("state"),
-        o.optInt("timeToStop", -1).takeIf { !o.isNull("timeToStop") && it >= 0 }, o.optString("lineId"), o.optLong("nextStopId", 0))
+        o.optInt("timeToStop", -1).takeIf { !o.isNull("timeToStop") && it >= 0 }, o.optString("lineId"), o.optLong("nextStopId", 0),
+        o.optInt("sourceTime", -1).takeIf { it >= 0 })
 }
 data class SearchResults(val lines: List<Line>, val stops: List<Stop>)
 data class ApiResult(val data: Any, val fetchedAt: String?, val stale: Boolean = false,

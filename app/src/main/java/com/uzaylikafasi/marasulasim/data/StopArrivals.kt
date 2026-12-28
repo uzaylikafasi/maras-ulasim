@@ -16,11 +16,15 @@ class StopArrivals(
     private val fetch: suspend (Long) -> ApiResult,
     private val dir: File?,
     private val ttlMs: Long = 20_000,
+    private val shared: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean) {
+    data class Entry(val stopId: Long, val arrivals: List<Arrival>, val fetchedAt: Long, val estimate: Boolean,
+                     val shared: Boolean = com.uzaylikafasi.marasulasim.BuildConfig.ORTAK_BEKLEME_PAYI,
+                     /** Verinin kaynaktan alındığı an; geri sayımla gelen yanıtta [fetchedAt]ten eskidir. */
+                     val dataAt: Long = fetchedAt) {
         /** [now] anında kalan saniye: kaynak süresinden, yanıt alındığından beri geçen süre düşülür. */
-        fun remaining(a: Arrival, now: Long): Int? = displaySeconds(a, estimate)?.let { it - ((now - fetchedAt) / 1000).toInt() }
+        fun remaining(a: Arrival, now: Long): Int? = shownSeconds(a, live = !estimate, shared = shared)?.let { it - ((now - fetchedAt) / 1000).toInt() }
         /** Sıradaki otobüsler, geçmiş olanlar atılmış, en yakın önce. */
         fun upcoming(now: Long): List<Pair<Arrival, Int?>> = arrivals.map { it to remaining(it, now) }
             .filter { (_, s) -> s == null || s > -30 }.sortedBy { (_, s) -> s ?: Int.MAX_VALUE }
@@ -38,7 +42,9 @@ class StopArrivals(
         entries[stopId]?.takeIf { !force && now - it.fetchedAt < ttlMs }?.let { return@withLock it }
         val result = fetch(stopId)
         val arrivals = parseArrivals(result.objectData.requiredArray("buses"))
-        val entry = Entry(stopId, arrivals, clock(), result.offline || result.stale)
+        val at = clock()
+        val dataAt = result.fetchedAt?.let { runCatching { fetchedInstant(it).toEpochMilli() }.getOrNull() } ?: at
+        val entry = Entry(stopId, arrivals, at, result.offline || result.stale, shared, dataAt)
         entries[stopId] = entry
         if (!entry.estimate) writeDisk(entry)
         entry
@@ -51,14 +57,15 @@ class StopArrivals(
         val list = JSONArray()
         e.arrivals.forEach { a ->
             list.put(JSONObject().put("busCode", a.code).put("plate", a.plate).put("remaining_time", a.remaining).put("nextStopName", a.nextStop)
-                .put("busName", a.name).put("directionName", a.direction).put("lineId", a.lineId).apply { a.seconds?.let { put("timeToStop", it) } })
+                .put("busName", a.name).put("directionName", a.direction).put("lineId", a.lineId).put("nextStopId", a.nextStopId)
+                .apply { a.seconds?.let { put("timeToStop", it) }; a.sourceSeconds?.let { put("sourceTime", it) } })
         }
         val tmp = File(f.path + ".tmp")
-        tmp.writeText(JSONObject().put("fetchedAt", e.fetchedAt).put("buses", list).toString())
+        tmp.writeText(JSONObject().put("fetchedAt", e.fetchedAt).put("dataAt", e.dataAt).put("buses", list).toString())
         tmp.renameTo(f)
     }
     private fun readDisk(id: Long): Entry? = runCatching {
         val o = JSONObject(file(id)?.takeIf { it.exists() }?.readText() ?: return null)
-        Entry(id, parseArrivals(o.getJSONArray("buses")), o.getLong("fetchedAt"), estimate = false)
+        Entry(id, parseArrivals(o.getJSONArray("buses")), o.getLong("fetchedAt"), estimate = false, shared = shared, dataAt = o.optLong("dataAt", o.getLong("fetchedAt")))
     }.getOrNull()
 }

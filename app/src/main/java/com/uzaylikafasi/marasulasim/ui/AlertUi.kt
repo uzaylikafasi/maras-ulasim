@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uzaylikafasi.marasulasim.*
 import com.uzaylikafasi.marasulasim.data.Arrival
 import com.uzaylikafasi.marasulasim.data.Stop
+import com.uzaylikafasi.marasulasim.data.VeriYasi
 
 @Composable
 fun ArrivalAlertDialog(stop: Stop, arrival: Arrival, onDismiss: () -> Unit) {
@@ -40,7 +41,7 @@ fun ArrivalAlertDialog(stop: Stop, arrival: Arrival, onDismiss: () -> Unit) {
     AlertDialog(onDismissRequest=onDismiss,title={ Text("Varış uyarısı") },text={ Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text("${arrival.code} · ${arrival.plate}\n${stop.name}")
         OutlinedTextField(value=minutes,onValueChange={ minutes=it.filter(Char::isDigit).take(2) },label={ Text("Kaç dakika kala? (1–60)") },singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
-        Text("Kaynak tahmini bu süreye indiğinde bir kez bildirilir. Süre bilinmiyorsa beklenir. Takip en çok 2 saat sürer; Bildirimler > Takip'ten kaldırabilirsin.")
+        Text("Tahmini varış bu süreye indiğinde bir kez bildirilir. Süre bilinmiyorsa beklenir. Takip en çok 2 saat sürer; Bildirimler > Takip'ten kaldırabilirsin.")
         error?.let { Text(it,color=MaterialTheme.colorScheme.error)
             TextButton(onClick={ openNotificationSettings(context) }) { Text("Bildirim ayarları") }
         }
@@ -67,7 +68,7 @@ fun TrackingSheet(onDismiss: () -> Unit, onView: (ArrivalAlert) -> Unit, onRemin
                 Panel(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("${item.arrival.code} · ${item.arrival.plate}")
                     Text("${item.stop.name} · ${item.minutes} dk kala")
-                    Text(item.status + if(item.notified) " · Uyarı gönderildi" else "")
+                    Text(VeriYasi.trackingStatus(item, System.currentTimeMillis()) + if(item.notified) " · Uyarı gönderildi" else "")
                     if(item.progressAt>0 && item.upcomingStops.isNotEmpty()) {
                         Text("Kaynağa göre son geçilen: "+item.previousStops.joinToString(" → ").ifBlank { "Hat başlangıcı" },style=MaterialTheme.typography.bodySmall)
                         Text("Sıradaki duraklar: "+item.upcomingStops.joinToString(" → "),style=MaterialTheme.typography.bodySmall)

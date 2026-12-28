@@ -34,4 +34,4 @@ Bir işe başlayan, maddenin sonuna adını yazsın. Ekran değiştiren işlerde
 
 ## Varış süresi
 
-- [ ] Otobüs takip sistemi veriyi doğrudan kaynaktan çekiyor, kırmızı ışık ve durak bekleme sürelerini eklemiyor. Varış süresi hesabına bu bekleme sürelerini ekle.
+- [x] Otobüs takip sistemi veriyi doğrudan kaynaktan çekiyor, kırmızı ışık ve durak bekleme sürelerini eklemiyor. Varış süresi hesabına bu bekleme sürelerini ekle.
