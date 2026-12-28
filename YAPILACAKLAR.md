@@ -1,5 +1,4 @@
 # Yapılacaklar
-
 Bir işe başlayan, maddenin sonuna adını yazsın. Ekran değiştiren işlerde önce taslak gösterilir.
 
 ## Sırada
