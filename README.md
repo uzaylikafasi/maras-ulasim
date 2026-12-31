@@ -76,7 +76,7 @@ Kahramanmaraş'ta otobüs saatini öğrenmek için kullanılan mevcut uygulama b
 - **Koyu tema:** Ayarlar > Tema. “Koyu temada koyu harita” kapatılırsa harita açık kalır.
 - **Daha hafif harita:** Duraklar yalnız yakından görünür; şehir ölçeğinde gizlenir. Konum yaklaşık 30 saniyede bir sorgulanır.
 - **Bildirimler:** Bildirimler > Otobüs ekle ile durak ve otobüs seç. Arka planda en çok iki saat takip edilir. Süresi bilinmeyen otobüs için uyarı verilmez.
-- **Süre payları:** Durak ve ışık payı deneyseldir, isteğe bağlıdır. [Ölçüm notları](docs/eta-arastirma.md).
+- **Süre payları:** Canlı varış süresine, ölçülen durak ve kırmızı ışık beklemesi kendiliğinden eklenir. [Ölçüm notları](docs/eta-arastirma.md).
 
 </details>
 
@@ -88,7 +88,7 @@ Kahramanmaraş'ta otobüs saatini öğrenmek için kullanılan mevcut uygulama b
    |---|---|
    | Android 8.0 ve üzeri (çoğu telefon) | `maras-ulasim-vX.Y.Z-arm64.apk`; açılmazsa `maras-ulasim-vX.Y.Z.apk` |
    | **Android 6.0 ve 7.x (eski telefon, ör. Galaxy J7)** | **`maras-ulasim-vX.Y.Z-android6.apk`** |
-| Android 6.0 ve üzeri, eski ve zayıf telefonlar için haritasız hafif sürüm | `maras-ulasim-vX.Y.Z-lite.apk` |
+   | Android 6.0 ve üzeri, eski ve zayıf telefonlar için haritasız hafif sürüm | `maras-ulasim-vX.Y.Z-lite.apk` |
 
 2. APK dosyasını aç.
 3. Android sorarsa, dosyayı açtığın uygulamaya “bilinmeyen kaynaklardan yükleme” izni ver ve kurulumu bitir.
