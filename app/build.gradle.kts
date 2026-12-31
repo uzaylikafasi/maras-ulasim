@@ -41,7 +41,12 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-dev" }
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     defaultConfig {
@@ -59,7 +64,8 @@ android {
         isCoreLibraryDesugaringEnabled = eskiTelefon // Android 6'da java.time için
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    // Harita kütüphanesi APK içinde sıkıştırılır: indirme küçülür, kurulumda telefonda açılır (kurulu yer büyür).
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = true }
     // Telefon ve tabletler için küçük arm64 APK'sı da üretilir (paylaşma sınırı 30 MB); evrensel APK da kalır
     // Lite APK'da yerel kütüphane yok: tek evrensel APK yeter
     splits { abi { isEnable = !lite; reset(); include("arm64-v8a"); isUniversalApk = true } }
