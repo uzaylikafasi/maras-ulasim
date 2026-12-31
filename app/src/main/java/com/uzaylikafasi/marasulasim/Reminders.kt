@@ -11,6 +11,10 @@ import org.json.JSONObject
 import androidx.core.app.NotificationCompat
 import java.time.*
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 data class Reminder(val id: String = UUID.randomUUID().toString(), val title: String,
                     val hour: Int, val minute: Int, val days: Set<Int>) {
@@ -22,6 +26,20 @@ fun nextOccurrence(hour: Int, minute: Int, days: Set<Int>, now: ZonedDateTime): 
     require(hour in 0..23 && minute in 0..59 && days.isNotEmpty() && days.all { it in 1..7 })
     return (0..7).map { now.toLocalDate().plusDays(it.toLong()).atTime(hour, minute).atZone(now.zone) }
         .first { it.dayOfWeek.value in days && it.isAfter(now) }
+}
+
+private const val PLAIN_TEXT = "Çıkmadan önce hat ve sefer bilgilerini kontrol et."
+
+/** Favori hatların tarifedeki sıradaki kalkışı (ilk duraktan); en çok üç hat. Bilinen sefer yoksa null. */
+fun nextTripsText(model: OfflineModel, favorites: List<Line>, now: ZonedDateTime): String? {
+    val minute = now.hour * 60 + now.minute
+    val day = dayTypeOf(now)
+    val next = favorites.mapNotNull { favorite ->
+        val line = model.line(favorite.id) ?: return@mapNotNull null
+        model.departures(line, day).firstOrNull { it >= minute }?.let { favorite.code to it }
+    }.sortedBy { it.second }.distinctBy { it.first }.take(3)
+    if (next.isEmpty()) return null
+    return next.joinToString(" · ", prefix = "İlk duraktan sıradaki sefer: ") { (code, time) -> "%s %02d:%02d".format(code, time / 60, time % 60) }
 }
 
 object Reminders {
@@ -62,13 +80,14 @@ object Reminders {
     fun enabled(context: Context): Boolean = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 26 || context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) &&
         (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-    fun show(context: Context, reminder: Reminder) {
+    fun show(context: Context, reminder: Reminder, detail: String? = null) {
         if (!enabled(context)) return
         channel(context)
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_bus).setColor(0xFF007B83.toInt())
-            .setContentTitle(reminder.title).setContentText("Çıkmadan önce hat ve sefer bilgilerini kontrol et.")
+            .setContentTitle(reminder.title).setContentText(detail ?: PLAIN_TEXT)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail ?: PLAIN_TEXT))
             .setContentIntent(open).setAutoCancel(true).build()
         context.getSystemService(NotificationManager::class.java).notify(reminder.id.hashCode(), notification)
     }
@@ -77,8 +96,20 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val item = Reminders.list(context).firstOrNull { it.id == intent.getStringExtra("id") } ?: return
-        Reminders.show(context, item)
         Reminders.schedule(context, item)
+        val app = context.applicationContext as TransportApplication
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                // Tarife okunamazsa hatırlatma yine düz metinle gelir.
+                val detail = runCatching {
+                    app.modelStore.model()?.let { nextTripsText(it, app.store.settings.first().lines, ZonedDateTime.now()) }
+                }.getOrNull()
+                Reminders.show(context, item, detail)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 class BootReceiver : BroadcastReceiver() {
