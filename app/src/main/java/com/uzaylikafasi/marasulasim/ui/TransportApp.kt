@@ -408,7 +408,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
     // Otobüs izlenirken haritada yalnız o otobüs kalır; öteki hatlar izleme bitince geri gelir
     val snapshots = tracked?.let { listOf(it.snapshot()) } ?: allSnapshots
     val trackedBus = tracked?.vehicle()
-    val mapCodes = snapshots.map { it.line.code }.distinct()
+    val mapCodes = LineColorSlots.update(settings.visibleCodes())
     BackHandler(enabled = tracked != null) { onStopTracking() }
     Box(Modifier.fillMaxSize()) {
         key(mapAttempt) {
@@ -509,7 +509,7 @@ private fun MapScreen(settings: Settings, allSnapshots: List<LineSnapshot>, focu
                             val counts = snapshots.filter { it.line.code == code }.map { snap -> runCatching { snap.vehicles?.takeUnless { it.isOld() }?.arrayData?.length() }.getOrNull() }
                             val total = counts.filterNotNull().takeIf { it.isNotEmpty() }?.sum()
                             SmallBadge("$code${if (settings.showVehicles && total != null) " · $total araç" else ""}",
-                                Color(android.graphics.Color.parseColor(lineColorFor(code, codes, LocalDark.current))))
+                                Color(android.graphics.Color.parseColor(lineColorFor(code, mapCodes, LocalDark.current))))
                         }
                     }
                     Icon(if (expanded) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, if (expanded) "Özeti küçült" else "Ayrıntıları aç")
@@ -914,7 +914,7 @@ private fun FavoritesScreen(s: Settings, onFavoriteLine: (Line) -> Unit, onFavor
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     lineGroups.forEach { (code, directions) ->
                         val on = s.isOnMap(code)
-                        val color = Color(android.graphics.Color.parseColor(lineColorFor(code, s.visibleCodes().ifEmpty { lineGroups.keys.toList() }, LocalDark.current)))
+                        val color = Color(android.graphics.Color.parseColor(lineColorFor(code, LineColorSlots.update(s.visibleCodes()).ifEmpty { lineGroups.keys.toList() }, LocalDark.current)))
                         Panel(onClick = { onLine(directions.first()) }, modifier = Modifier.widthIn(min = 160.dp, max = 260.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

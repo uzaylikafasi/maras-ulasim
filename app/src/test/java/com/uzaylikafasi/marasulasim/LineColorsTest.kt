@@ -59,4 +59,11 @@ class LineColorsTest {
         assertEquals("#000000", lineTextColorFor("#FFFFFF"))
         assertEquals("#FFFFFF", lineTextColorFor("#000000"))
     }
+
+    @Test fun removingALineKeepsTheOthersColour() {
+        val before = keepColorSlots(emptyList(), listOf("1", "2", "3"))
+        val after = keepColorSlots(before, listOf("1", "3"))
+        assertEquals(lineColorFor("3", before), lineColorFor("3", after))
+        assertEquals(listOf("1", "4", "3"), keepColorSlots(after, listOf("1", "3", "4")))
+    }
 }

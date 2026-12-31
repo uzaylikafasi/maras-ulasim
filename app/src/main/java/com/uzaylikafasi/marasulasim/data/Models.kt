@@ -183,6 +183,22 @@ fun lineColorFor(code: String, codes: List<String>, dark: Boolean = false): Stri
     return colors[(codes.indexOf(code).coerceAtLeast(0)) % colors.size]
 }
 
+/** Renk yerleri: kaldırılan hattın yeri boş kalır, kalanlar yerinde durur, yeni hat ilk boş yeri alır. */
+fun keepColorSlots(slots: List<String>, codes: List<String>): List<String> {
+    val out = slots.map { if (it in codes) it else "" }.toMutableList()
+    codes.filter { it !in out }.forEach { code ->
+        val hole = out.indexOf("")
+        if (hole >= 0) out[hole] = code else out.add(code)
+    }
+    return out.dropLastWhile { it.isEmpty() }
+}
+
+/** Haritadaki hatların renk sırası; uygulama açık kaldıkça korunur. */
+object LineColorSlots {
+    private var slots = emptyList<String>()
+    fun update(codes: List<String>): List<String> = keepColorSlots(slots, codes).also { slots = it }
+}
+
 /** Siyah ve beyaz arasından daha yüksek kontrast sağlayan yazı rengi (sRGB). */
 fun lineTextColorFor(color: String): String {
     val rgb = color.removePrefix("#").toInt(16)
